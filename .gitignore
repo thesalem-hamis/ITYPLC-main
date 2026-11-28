@@ -12,6 +12,14 @@ dist
 dist-ssr
 *.local
 
+# Environment / secrets — never commit real values. Only .env.example is tracked.
+.env
+.env.*
+!.env.example
+supabase/.env
+supabase/.env.*
+!supabase/.env.example
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

@@ -1,0 +1,419 @@
+
+
+import { createClient } from "npm:@supabase/supabase-js@2";
+
+// ------------------------------------------------------------------
+// Config
+// ------------------------------------------------------------------
+
+const SITE_URL = Deno.env.get("SITE_URL")?.trim();
+const CORS_HEADERS: Record<string, string> = {
+  "Access-Control-Allow-Origin": SITE_URL && SITE_URL.length > 0 ? SITE_URL : "*",
+  "Access-Control-Allow-Headers":
+    "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Vary": "Origin",
+};
+
+const MAX_BODY_BYTES = 16_000;
+
+const DESIGNATIONS = [
+  "Bro",
+  "Sis",
+  "Pastor",
+  "Teens Coordinator",
+  "Youth Pastor",
+  "Tevoo Club Leader",
+] as const;
+
+const TITLES = ["Bro", "Sis"] as const;
+const AGE_RANGES = ["13–18", "19–25", "26–35"] as const;
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const PHONE_RE = /^\+?[0-9 ()\-.]+$/;
+
+// ------------------------------------------------------------------
+// HTTP helpers
+// ------------------------------------------------------------------
+
+function preflightResponse(): Response {
+  return new Response("ok", { headers: CORS_HEADERS });
+}
+
+function jsonResponse(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...CORS_HEADERS, "Content-Type": "application/json" },
+  });
+}
+
+// ------------------------------------------------------------------
+// Validation (mirrors src/features/registration/schema.ts + DB checks)
+// ------------------------------------------------------------------
+
+interface RegistrationInput {
+  first_name: string;
+  surname: string;
+  email: string;
+  phone: string;
+  kingschat_username: string;
+  country: string;
+  zone_id: string;
+  designation: string;
+  title: string;
+  age_range: string;
+  guardian_email: string | null;
+  guardian_phone: string | null;
+  consent_acknowledged: boolean;
+}
+
+function str(value: unknown): string {
+  return typeof value === "string" ? value.trim() : "";
+}
+
+function isValidEmail(value: string): boolean {
+  return value.length > 0 && value.length <= 254 && EMAIL_RE.test(value);
+}
+
+function isValidPhone(value: string): boolean {
+  if (value.length === 0 || value.length > 25 || !PHONE_RE.test(value)) {
+    return false;
+  }
+  const digits = value.replace(/\D/g, "").length;
+  return digits >= 7 && digits <= 15;
+}
+
+function isMinor(ageRange: string): boolean {
+  return /13\s*[–—-]?\s*18/.test(ageRange.replace(/[–—]/g, "-"));
+}
+
+function validateRegistration(
+  raw: unknown,
+): { ok: true; value: RegistrationInput } | { ok: false; errors: string[] } {
+  const errors: string[] = [];
+  const body = (raw ?? {}) as Record<string, unknown>;
+
+  const first_name = str(body.first_name);
+  const surname = str(body.surname);
+  const email = str(body.email);
+  const phone = str(body.phone);
+  const kingschat_username = str(body.kingschat_username).replace(/^@+/, "");
+  const country = str(body.country);
+  const zone_id = str(body.zone_id);
+  const designation = str(body.designation);
+  const title = str(body.title);
+  const age_range = str(body.age_range);
+  const guardian_email = str(body.guardian_email);
+  const guardian_phone = str(body.guardian_phone);
+  const consent_acknowledged = body.consent_acknowledged === true;
+
+  if (!first_name || first_name.length > 60) errors.push("Name is required.");
+  if (!surname || surname.length > 60) errors.push("Surname is required.");
+  if (!isValidEmail(email)) errors.push("A valid email address is required.");
+  if (!isValidPhone(phone)) errors.push("A valid phone number is required.");
+  if (!kingschat_username || kingschat_username.length > 51) {
+    errors.push("A valid KingsChat username is required.");
+  }
+  if (!country || country.length > 80) errors.push("Country is required.");
+  if (!UUID_RE.test(zone_id)) errors.push("A valid zone is required.");
+  if (!(DESIGNATIONS as readonly string[]).includes(designation)) {
+    errors.push("A valid designation is required.");
+  }
+  if (!(TITLES as readonly string[]).includes(title)) {
+    errors.push("A valid title is required.");
+  }
+  if (!(AGE_RANGES as readonly string[]).includes(age_range)) {
+    errors.push("A valid age range is required.");
+  }
+
+  if (isMinor(age_range)) {
+    if (!isValidEmail(guardian_email)) {
+      errors.push("A parent or guardian email is required.");
+    }
+    if (!isValidPhone(guardian_phone)) {
+      errors.push("A parent or guardian phone number is required.");
+    }
+    if (!consent_acknowledged) {
+      errors.push("Parent or guardian consent is required.");
+    }
+  }
+
+  if (errors.length > 0) return { ok: false, errors };
+
+  return {
+    ok: true,
+    value: {
+      first_name,
+      surname,
+      email,
+      phone,
+      kingschat_username,
+      country,
+      zone_id,
+      designation,
+      title,
+      age_range,
+      guardian_email: guardian_email || null,
+      guardian_phone: guardian_phone || null,
+      consent_acknowledged: isMinor(age_range) ? true : consent_acknowledged,
+    },
+  };
+}
+
+// ------------------------------------------------------------------
+// Brevo (server-side only; key never reaches the browser)
+// ------------------------------------------------------------------
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function registrationConfirmationEmail(data: {
+  firstName: string;
+  surname: string;
+  zoneName: string;
+}) {
+  const name = escapeHtml(`${data.firstName} ${data.surname}`.trim());
+  const zone = escapeHtml(data.zoneName);
+  const homeLink = SITE_URL ? `${SITE_URL.replace(/\/+$/, "")}/` : "";
+  const registerLink = SITE_URL
+    ? `${SITE_URL.replace(/\/+$/, "")}/register`
+    : "";
+
+  const subject = "You are registered for ITYPLC 2027";
+
+  const text = [
+    `Hi ${data.firstName},`,
+    "",
+    "Your registration for ITYPLC 2027 has been received.",
+    `Zone: ${data.zoneName}`,
+    "",
+    "Payment is made separately, outside this website. Pay through your zone, and your zone staff will confirm it.",
+    "",
+    homeLink ? `Website: ${homeLink}` : "",
+    "The International Teens, Youth, Pastors and Leaders Conference",
+  ]
+    .filter(Boolean)
+    .join("\n");
+
+  const html = `<!doctype html>
+<html>
+  <body style="margin:0;padding:0;background:#f4f6fb;font-family:Arial,Helvetica,sans-serif;color:#14172b;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f6fb;padding:32px 12px;">
+      <tr><td align="center">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:16px;overflow:hidden;border:1px solid rgba(20,23,43,0.1);">
+          <tr><td style="background:#3340f5;padding:28px 32px;">
+            <p style="margin:0;color:#ffffff;font-size:20px;font-weight:bold;letter-spacing:-0.02em;">ITYPLC 2027</p>
+            <p style="margin:6px 0 0;color:rgba(255,255,255,0.85);font-size:13px;">International Teens, Youth, Pastors and Leaders Conference</p>
+          </td></tr>
+          <tr><td style="padding:32px;">
+            <h1 style="margin:0 0 16px;font-size:24px;">You are registered</h1>
+            <p style="margin:0 0 16px;font-size:16px;line-height:1.6;">Hi ${name},</p>
+            <p style="margin:0 0 16px;font-size:16px;line-height:1.6;">Your registration for <strong>ITYPLC 2027</strong> has been received.</p>
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 20px;">
+              <tr><td style="padding:14px 16px;background:#f1f3f9;border-radius:12px;">
+                <p style="margin:0;font-size:13px;color:#565b78;text-transform:uppercase;letter-spacing:0.06em;">Your zone</p>
+                <p style="margin:4px 0 0;font-size:18px;font-weight:bold;">${zone}</p>
+              </td></tr>
+            </table>
+            <p style="margin:0 0 24px;font-size:16px;line-height:1.6;">Payment is made separately, outside this website. Pay through your zone, and your zone staff will confirm it.</p>
+            ${registerLink ? `<a href="${registerLink}" style="display:inline-block;background:#3340f5;color:#ffffff;text-decoration:none;font-size:15px;font-weight:bold;padding:14px 24px;border-radius:999px;">Register another person</a>` : ""}
+          </td></tr>
+          <tr><td style="padding:20px 32px;border-top:1px solid rgba(20,23,43,0.1);">
+            <p style="margin:0;font-size:12px;color:#565b78;">© ITYPLC 2027. All rights reserved.</p>
+          </td></tr>
+        </table>
+      </td></tr>
+    </table>
+  </body>
+</html>`;
+
+  return { subject, text, html };
+}
+
+async function sendBrevo(
+  to: { email: string; name?: string }[],
+  subject: string,
+  html: string,
+  text: string,
+): Promise<boolean> {
+  const apiKey = Deno.env.get("BREVO_API_KEY")?.trim();
+  const senderEmail = Deno.env.get("BREVO_SENDER_EMAIL")?.trim();
+  const senderName = Deno.env.get("BREVO_SENDER_NAME")?.trim() || "ITYPLC 2027";
+
+  if (!apiKey || !senderEmail) {
+    console.error("[brevo] Missing BREVO_API_KEY or BREVO_SENDER_EMAIL");
+    return false;
+  }
+
+  try {
+    const res = await fetch("https://api.brevo.com/v3/smtp/email", {
+      method: "POST",
+      headers: {
+        "api-key": apiKey,
+        "Content-Type": "application/json",
+        "Accept": "application/json",
+      },
+      body: JSON.stringify({
+        sender: { email: senderEmail, name: senderName },
+        to,
+        subject,
+        htmlContent: html,
+        textContent: text,
+        replyTo: { email: senderEmail, name: senderName },
+        tags: ["ityplc-2027", "registration-confirmation"],
+      }),
+    });
+
+    if (!res.ok) {
+      const detail = await res.text().catch(() => "");
+      console.error(`[brevo] Failed (${res.status}): ${detail.slice(0, 400)}`);
+      return false;
+    }
+    return true;
+  } catch (err) {
+    console.error("[brevo] Network error:", err);
+    return false;
+  }
+}
+
+// ------------------------------------------------------------------
+// Handler
+// ------------------------------------------------------------------
+
+Deno.serve(async (req: Request) => {
+  if (req.method === "OPTIONS") return preflightResponse();
+  if (req.method !== "POST") {
+    return jsonResponse({ error: "Method not allowed." }, 405);
+  }
+
+  // Read body (bounded).
+  let raw: unknown;
+  try {
+    const text = await req.text();
+    if (text.length > MAX_BODY_BYTES) {
+      return jsonResponse({ error: "Request too large." }, 413);
+    }
+    raw = JSON.parse(text);
+  } catch {
+    return jsonResponse({ error: "Invalid JSON body." }, 400);
+  }
+
+  const body = (raw ?? {}) as Record<string, unknown>;
+
+  // Honeypot: pretend success, save nothing.
+  if (typeof body.website === "string" && body.website.trim() !== "") {
+    return jsonResponse({ ok: true, emailSent: false });
+  }
+
+  // Validate.
+  const validation = validateRegistration(body);
+  if (!validation.ok) {
+    return jsonResponse(
+      { error: "validation_failed", errors: validation.errors },
+      422,
+    );
+  }
+  const input = validation.value;
+
+  // Admin client (service role; RLS bypassed, DB constraints still enforced).
+  const url = Deno.env.get("SUPABASE_URL");
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!url || !serviceKey) {
+    console.error("[register] Missing SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY");
+    return jsonResponse({ error: "insert_failed" }, 500);
+  }
+  const admin = createClient(url, serviceKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+
+  // Resolve the zone (must exist and be active).
+  const { data: zone } = await admin
+    .from("zones")
+    .select("id, name")
+    .eq("id", input.zone_id)
+    .eq("is_active", true)
+    .maybeSingle();
+
+  if (!zone) {
+    return jsonResponse(
+      { error: "validation_failed", errors: ["Unknown or inactive zone."] },
+      422,
+    );
+  }
+
+  // Insert.
+  const { data: inserted, error: insertError } = await admin
+    .from("registrations")
+    .insert({
+      first_name: input.first_name,
+      surname: input.surname,
+      email: input.email,
+      phone: input.phone,
+      kingschat_username: input.kingschat_username,
+      country: input.country,
+      zone_id: input.zone_id,
+      designation: input.designation,
+      title: input.title,
+      age_group: input.age_range,
+      guardian_email: input.guardian_email,
+      guardian_phone: input.guardian_phone,
+      consent_acknowledged: input.consent_acknowledged,
+      registration_source: "public",
+      payment_status: "unpaid",
+    })
+    .select("id")
+    .single();
+
+  if (insertError || !inserted) {
+    console.error(
+      "[register] insert failed:",
+      insertError?.code,
+      insertError?.message,
+    );
+    const code = insertError?.code;
+    if (
+      code === "23503" || code === "23514" || code === "23502" || code === "22P02"
+    ) {
+      return jsonResponse(
+        { error: "validation_failed", errors: ["Some details were not accepted."] },
+        422,
+      );
+    }
+    return jsonResponse({ error: "insert_failed" }, 500);
+  }
+
+  // Confirmation email (best-effort).
+  let emailSent = false;
+  if (input.email) {
+    const tpl = registrationConfirmationEmail({
+      firstName: input.first_name,
+      surname: input.surname,
+      zoneName: zone.name,
+    });
+
+    emailSent = await sendBrevo(
+      [{ email: input.email, name: `${input.first_name} ${input.surname}`.trim() }],
+      tpl.subject,
+      tpl.html,
+      tpl.text,
+    );
+
+    if (emailSent && input.guardian_email && input.guardian_email !== input.email) {
+      await sendBrevo(
+        [{ email: input.guardian_email }],
+        tpl.subject,
+        tpl.html,
+        tpl.text,
+      );
+    }
+  }
+
+  return jsonResponse({ ok: true, id: inserted.id, emailSent }, 201);
+});

@@ -1,5 +1,12 @@
-import { PlaceholderPage } from '@/components/shared/PlaceholderPage'
+import { LoginForm } from '@/features/auth/LoginForm'
+import { paths } from '@/app/router/paths'
 
 export default function AdminLoginPage() {
-  return <PlaceholderPage title="HQ Sign In" />
+  return (
+    <LoginForm
+      title="HQ Sign In"
+      intro="Sign in with your HQ administrator account."
+      redirectTo={paths.admin.root}
+    />
+  )
 }

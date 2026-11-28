@@ -4,18 +4,20 @@ type Tables = Database['public']['Tables']
 type Enums = Database['public']['Enums']
 
 export type Zone = Tables['zones']['Row']
-export type Profile = Tables['profiles']['Row']
+export type Profile = Tables['user_profiles']['Row']
 export type Registration = Tables['registrations']['Row']
 export type NewRegistration = Tables['registrations']['Insert']
 export type AuditLog = Tables['audit_logs']['Row']
 
 export type AppRole = Enums['app_role']
-export type RegistrationSource = Enums['registration_source']
+export type RegistrationStatus = Enums['registration_status']
 export type PaymentStatus = Enums['payment_status']
+export type RegistrationSource = Enums['registration_source']
 
-// Approved option lists. These mirror the CHECK constraints in the database.
-// Do not rename, merge or reorder without approval. The zone list is NOT duplicated here:
-// the `zones` table is the single source of truth and is loaded from Supabase.
+// Approved option lists. These mirror the CHECK constraints / validation.
+// Do not rename, merge or reorder without approval. The zone list is NOT
+// duplicated here: the `zones` table is the single source of truth and is
+// loaded from Supabase.
 export const DESIGNATIONS = [
   'Bro',
   'Sis',

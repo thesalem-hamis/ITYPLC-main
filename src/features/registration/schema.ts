@@ -114,7 +114,12 @@ export const registrationSchema = z
 
     country: required('Country').max(80, 'Country is too long'),
 
-    zoneId: z.string().regex(/^\d+$/, 'Select your zone'),
+    zoneId: z
+      .string()
+      .regex(
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,
+        'Select your zone',
+      ),
 
     // Temporarily removed from registration:
     // churchBranch: required('Church or branch').max(

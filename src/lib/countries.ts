@@ -20,7 +20,7 @@ function buildCountries(): Country[] {
   return DIAL_TABLE.split(',')
     .map((entry) => {
       const [code, dial] = entry.split(':')
-      let name = code
+      let name: string
       try {
         name = names?.of(code) ?? code
       } catch {

@@ -2,6 +2,7 @@ import { createBrowserRouter } from 'react-router-dom'
 import { AdminLayout } from '@/app/layouts/AdminLayout'
 import { PublicLayout } from '@/app/layouts/PublicLayout'
 import { ZoneLayout } from '@/app/layouts/ZoneLayout'
+import { RequireRole } from '@/app/router/guards'
 import AboutPage from '@/pages/public/AboutPage'
 import ContactPage from '@/pages/public/ContactPage'
 import FAQsPage from '@/pages/public/FAQsPage'
@@ -39,7 +40,11 @@ export const router = createBrowserRouter([
   { path: '/zone/login', element: <ZoneLoginPage /> },
   {
     path: '/admin',
-    element: <AdminLayout />,
+    element: (
+      <RequireRole allow={['hq_admin']}>
+        <AdminLayout />
+      </RequireRole>
+    ),
     children: [
       { index: true, element: <AdminDashboardPage /> },
       { path: 'participants', element: <ParticipantsPage /> },
@@ -51,7 +56,11 @@ export const router = createBrowserRouter([
   },
   {
     path: '/zone',
-    element: <ZoneLayout />,
+    element: (
+      <RequireRole allow={['zone_admin']}>
+        <ZoneLayout />
+      </RequireRole>
+    ),
     children: [
       { index: true, element: <ZoneDashboardPage /> },
       { path: 'participants', element: <ZoneParticipantsPage /> },

@@ -10,3 +10,21 @@ major_version = 17
 
 [db.migrations]
 enabled = true
+
+# Edge Functions (Deno, server-side). Secrets are injected at runtime from
+# `supabase secrets set` and are never exposed to the browser.
+#
+# Supabase Auth "Send Email" hook: forwards auth emails (signup/recovery/invite/
+# magic link/otp) to Brevo. Verified by HMAC signature (SEND_EMAIL_HOOK_SECRET),
+# so no JWT is required.
+[functions.send-auth-mail]
+verify_jwt = false
+
+# Public zone lookup by Zone ID code (used by the zone activation flow).
+[functions.zone-lookup]
+verify_jwt = false
+
+# Public registration endpoint: called by anonymous visitors, so no JWT required.
+# Validation is enforced inside the function and by DB constraints/policies.
+[functions.register]
+verify_jwt = false
