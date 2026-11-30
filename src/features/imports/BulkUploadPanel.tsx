@@ -93,7 +93,7 @@ export function BulkUploadPanel() {
         </ul>
         <div className="mt-6 flex flex-wrap gap-3">
           {stage.rejected.length > 0 ? (
-            <button type="button" className={glassButton} onClick={() => downloadTextFile('ityplc-2027-rows-to-fix.csv', rejectedRowsCsv(stage.rejected))}>
+            <button type="button" className={glassButton} onClick={() => downloadTextFile('itplc-2027-rows-to-fix.csv', rejectedRowsCsv(stage.rejected))}>
               <Download aria-hidden className="size-4" />
               Download rows to fix
             </button>
@@ -131,7 +131,7 @@ export function BulkUploadPanel() {
           <div><dt className="inline font-semibold">Age Range: </dt><dd className="inline">{AGE_RANGES.join(', ')}</dd></div>
           <div><dt className="inline font-semibold">Payment Status: </dt><dd className="inline">Yes or No, for every row</dd></div>
         </dl>
-        <button type="button" className={`${glassButton} mt-5`} onClick={() => downloadTextFile('ityplc-2027-participants-template.csv', templateCsv())}>
+        <button type="button" className={`${glassButton} mt-5`} onClick={() => downloadTextFile('itplc-2027-participants-template.csv', templateCsv())}>
           <Download aria-hidden className="size-4" />
           Download template
         </button>

@@ -67,7 +67,7 @@ export class BrevoClient {
       textContent: request.textContent,
       headers: request.headers,
       params: request.params,
-      tags: request.tags ?? ["ityplc-2027"],
+      tags: request.tags ?? ["itplc-2027"],
     };
 
     let lastError: Error | null = null;
@@ -269,7 +269,7 @@ function buildEmailHtml(
   token: string | undefined,
   authUrl: string,
 ): string {
-  const supportEmail = BREVO_SENDER_EMAIL || "support@ityplc2027.org";
+  const supportEmail = BREVO_SENDER_EMAIL || "support@itplc2027.org";
   const currentYear = new Date().getFullYear();
 
   const buttonText = getButtonText(eventType);
@@ -393,7 +393,7 @@ async function sendViaBrevo(
       subject,
       htmlContent,
       textContent,
-      tags: ["ityplc-2027", "auth"],
+      tags: ["itplc-2027", "auth"],
     });
 
     return { success: true, messageId: result.messageId, error: null };

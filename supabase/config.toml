@@ -1,5 +1,5 @@
 # Minimal Supabase CLI config. Running `npx supabase init` would generate the full default file.
-project_id = "ityplc-2027"
+project_id = "itplc-2027"
 
 [api]
 enabled = true
