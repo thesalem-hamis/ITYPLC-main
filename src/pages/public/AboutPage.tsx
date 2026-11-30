@@ -1,212 +1,328 @@
+import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowUpRight } from 'lucide-react'
 
 import { PageContainer } from '@/components/shared/PageContainer'
-import { PageHeader } from '@/components/shared/PageHeader'
+import { HeroHeader } from '@/components/shared/HeroHeader'
+import { Reveal } from '@/components/shared/Reveal'
+import { HandbookDownload } from '@/features/registration/HandbookDownload'
 import { paths } from '@/app/router/paths'
 
-const pillars = [
+/* Handbook colour cycle: blue → pink → yellow */
+const BLUE = '#2a45e6'
+const PINK = '#d6168f'
+const YELLOW = '#ffd27a'
+const NAVY = '#14172b'
+
+const cycle = [
+  { bg: BLUE, fg: '#ffffff' },
+  { bg: PINK, fg: '#ffffff' },
+  { bg: YELLOW, fg: NAVY },
+]
+
+const expectations = [
   {
-    title: 'Clear vision',
-    body: 'Know your assignment. Leave with direction for the teens and youth God has placed in your care.',
+    title: 'Revelation and Impartation',
+    body: 'Receive the ministry of the Word and the Holy Spirit, bringing greater understanding of God’s purpose for Teenagers and Youth and equipping you to fulfil your calling in these last days.',
   },
   {
-    title: 'Practical tools',
-    body: 'Be taught how to run the work of ministry well, in your church, your zone and your city.',
+    title: 'Training for Effective Ministry',
+    body: 'Receive divine instructions and practical ministry strategies to reach, win, build and develop Teenagers and Youth, strengthening their participation in the work of the ministry in this Kingdom Era and the end-time harvest.',
   },
   {
-    title: 'Real mentorship',
-    body: 'Learn from pastors who have gone ahead, and be built into a team of leaders.',
+    title: 'Equipping for Greater Works',
+    body: 'Be strengthened through the ministry of our dear Man of God Pastor Chris and seasoned ministers of the Gospel, receiving fresh inspiration and increased grace for greater effectiveness in your life and ministry.',
   },
 ]
 
-const ageRanges = ['13–18', '19–25', '26–35']
-
-const designations = [
-  'Pastors',
-  'Teens Coordinators',
-  'Youth Pastors',
-  'Tevoo Club Leaders',
+const ageGroups = [
+  { label: 'Teenagers', range: '13–18 years' },
+  { label: 'Youth', range: '19–25 years and 26–35 years' },
 ]
 
-const facts = [
-  { label: 'Dates', value: '7th – 12th January 2027' },
-  { label: 'Venue', value: 'To be announced' },
-  { label: 'Registration', value: '1st December 2026 – 6th January 2027' },
-  { label: 'Payment', value: 'Through your zone' },
+const categories = [
+  'Zonal Managers',
+  'Teens and Youth Church Pastors',
+  'Teens and Youth Coordinators',
+  'TeeVo Club Presidents and Leaders/Executives',
+  'Royalties Fellowship Leaders',
+  'Cell Leaders',
 ]
 
-const history = [
+const milestones = [
   {
-    when: 'November 2018',
-    title: 'The first ITPLC',
-    body: 'Held in Lagos, Nigeria. 2,330 delegates from 50 zones and 20 countries came together.',
-    current: false,
-  },
-  {
-    when: 'January 2025',
-    title: 'Four days at LoveWorld City',
-    body: 'Teens, youth and leaders gathered at LoveWorld City, Asese, from the 9th to the 12th.',
+    when: '2018',
+    title: 'The inaugural edition',
+    body: 'The first gathering in Lagos welcomed delegates from 50 zones across 20 countries, laying a foundation for successive gatherings.',
+    stat: '2,330 delegates',
     current: false,
   },
   {
     when: 'January 2026',
-    title: 'Leaders from across the world',
-    body: 'Teen pastors and leaders gathered for teaching, direction and impartation.',
+    title: 'A significant milestone',
+    body: 'The January 2026 edition marked a significant milestone in the conference’s growing reach.',
+    stat: '10,000 delegates',
     current: false,
   },
   {
-    when: '7th – 12th January 2027',
-    title: 'ITYPLC 2027',
-    body: 'Teens, youth, pastors and leaders. Six days. Your zone is waiting for you.',
+    when: '7–10 January 2027',
+    title: 'ITPLC 2027: the landmark 10th edition',
+    body: 'Building on this legacy, equipping pastors, leaders, Teenagers and Youth for greater participation in the end-time harvest and preparation for the Lord’s soon return.',
+    stat: 'LoveWorld City, Asese',
     current: true,
   },
 ]
 
+/* Tri-colour bar echoing the handbook's corner decoration */
+function TriBar() {
+  return (
+    <div aria-hidden className="mb-4 flex h-1.5 w-16 overflow-hidden rounded-full">
+      <span className="flex-1" style={{ backgroundColor: BLUE }} />
+      <span className="flex-1" style={{ backgroundColor: PINK }} />
+      <span className="flex-1" style={{ backgroundColor: YELLOW }} />
+    </div>
+  )
+}
+
+function SectionHeading({ children }: { children: ReactNode }) {
+  return (
+    <Reveal>
+      <TriBar />
+      <h2 className="text-3xl font-extrabold tracking-tight text-primary uppercase sm:text-4xl">{children}</h2>
+    </Reveal>
+  )
+}
+
+function NumberBadge({ index, size = 'md' }: { index: number; size?: 'md' | 'lg' }) {
+  const c = cycle[index % cycle.length]
+  return (
+    <span
+      aria-hidden
+      className={`grid shrink-0 place-items-center rounded-2xl font-display font-extrabold ${
+        size === 'lg' ? 'size-16 text-2xl' : 'size-12 text-lg'
+      }`}
+      style={{ backgroundColor: c.bg, color: c.fg }}
+    >
+      {String(index + 1).padStart(2, '0')}
+    </span>
+  )
+}
+
 export default function AboutPage() {
   return (
     <>
-      <PageHeader
-        eyebrow="About ITYPLC"
-        title="Raising a generation grounded in the Word."
-        description="The International Teens, Youth, Pastors and Leaders Conference is where teens, youth, pastors and leaders gather to be taught, trained and imparted for the work ahead."
+      <HeroHeader
+        eyebrow="About ITPLC"
+        title="The 10th Edition: Equipping Teenagers and Youth for the End-Time Harvest"
+        description="ITPLC 2027 marks the landmark 10th edition of the conference, building on successive gatherings dedicated to strengthening pastors and leaders and equipping Teenagers and Youth to fulfil their calling in Christ."
       />
 
-      {/* What it is */}
-      <PageContainer className="grid gap-10 py-14 sm:py-20 lg:grid-cols-[1fr_1.4fr] lg:gap-16">
-        <h2 className="text-3xl font-bold sm:text-4xl">What is ITYPLC?</h2>
-        <div className="space-y-5 text-lg text-muted-foreground">
-          <p>
-            ITYPLC is a LoveWorld Teens Ministry gathering. Teens, youth,
-            pastors and leaders from many zones and nations come together for
-            one purpose: to be equipped for the work of the ministry.
+      {/* Intro */}
+      <PageContainer className="py-14 sm:py-20">
+        <Reveal>
+          <p className="max-w-3xl text-lg text-muted-foreground sm:text-xl">
+            With a consciousness of the Lord’s soon return, this edition highlights the strategic place of Teenagers and
+            Youth in God’s Kingdom agenda: winning souls, establishing young people from different walks of life in the
+            Word and taking the Gospel to their generation.
           </p>
-          <p>
-            We are raising a generation grounded in the Word, bold in faith and
-            ready to lead. This conference is where that work is strengthened.
-          </p>
-        </div>
+        </Reveal>
       </PageContainer>
 
-      {/* Pillars */}
+      {/* What is ITPLC */}
       <section className="border-y border-border bg-muted/50">
-        <PageContainer className="py-14 sm:py-20">
-          <h2 className="text-3xl font-bold sm:text-4xl">What you come for</h2>
-          <ul className="mt-10 grid gap-4 md:grid-cols-3">
-            {pillars.map((pillar, index) => (
-              <li
-                key={pillar.title}
-                className="rounded-3xl border border-border bg-card p-6 text-card-foreground"
-              >
-                <span className="font-display text-sm font-bold text-primary">
-                  0{index + 1}
-                </span>
-                <h3 className="mt-3 text-xl font-bold">{pillar.title}</h3>
-                <p className="mt-2 text-muted-foreground">{pillar.body}</p>
-              </li>
-            ))}
-          </ul>
+        <PageContainer className="grid gap-10 py-14 sm:py-20 lg:grid-cols-[1fr_1.4fr] lg:gap-16">
+          <SectionHeading>What is ITPLC?</SectionHeading>
+          <Reveal delay={150} className="space-y-5 text-lg text-muted-foreground">
+            <p>
+              The{' '}
+              <strong className="text-foreground">
+                International Teens, Youth Pastors &amp; Leaders Conference (ITPLC) with Pastor Chris
+              </strong>{' '}
+              is a global gathering of pastors, leaders, Teenagers and Youth for the teaching of God’s Word, ministry
+              training and impartation.
+            </p>
+            <p>
+              The conference equips participants with spiritual understanding, practical ministry strategies and renewed
+              commitment to reach, disciple and raise Teenagers and Youth for effective participation in the end-time
+              harvest.
+            </p>
+          </Reveal>
         </PageContainer>
       </section>
 
-      {/* Who it is for */}
-      <PageContainer className="grid gap-10 py-14 sm:py-20 lg:grid-cols-[1fr_1.4fr] lg:gap-16">
-        <h2 className="text-3xl font-bold sm:text-4xl">Who should come</h2>
-        <div className="grid gap-8 sm:grid-cols-2">
-          <div>
-            <h3 className="font-display text-sm font-bold tracking-wider text-primary uppercase">
-              Age ranges
-            </h3>
-            <ul className="mt-4 space-y-2">
-              {ageRanges.map((range) => (
-                <li
-                  key={range}
-                  className="rounded-2xl border border-border bg-card px-5 py-3 font-semibold"
-                >
-                  {range} years
-                </li>
-              ))}
-            </ul>
-          </div>
-          <div>
-            <h3 className="font-display text-sm font-bold tracking-wider text-primary uppercase">
-              Designations
-            </h3>
-            <ul className="mt-4 space-y-2">
-              {designations.map((designation) => (
-                <li
-                  key={designation}
-                  className="rounded-2xl border border-border bg-card px-5 py-3 font-semibold"
-                >
-                  {designation}
-                </li>
-              ))}
-            </ul>
-          </div>
-        </div>
-      </PageContainer>
-
-      {/* At a glance */}
-      <section className="border-y border-border bg-muted/50">
-        <PageContainer className="py-14 sm:py-20">
-          <h2 className="text-3xl font-bold sm:text-4xl">ITYPLC 2027 at a glance</h2>
-          <dl className="mt-10 grid gap-px overflow-hidden rounded-3xl border border-border bg-border sm:grid-cols-2 lg:grid-cols-4">
-            {facts.map((fact) => (
-              <div key={fact.label} className="bg-card px-6 py-5">
-                <dt className="text-xs font-medium tracking-wider text-muted-foreground uppercase">
-                  {fact.label}
-                </dt>
-                <dd className="mt-2 font-display text-lg font-bold">
-                  {fact.value}
-                </dd>
+      {/* What to expect */}
+      <PageContainer className="py-14 sm:py-20">
+        <SectionHeading>What to expect</SectionHeading>
+        <ol className="mt-10 grid gap-5">
+          {expectations.map((item, index) => (
+            <Reveal
+              as="li"
+              key={item.title}
+              delay={index * 120}
+              className="flex flex-col gap-5 rounded-3xl border border-border bg-card p-6 text-card-foreground sm:flex-row sm:items-start sm:p-8"
+            >
+              <NumberBadge index={index} size="lg" />
+              <div>
+                <h3 className="text-xl font-extrabold tracking-tight text-primary uppercase sm:text-2xl">
+                  {item.title}
+                </h3>
+                <p className="mt-3 max-w-3xl text-muted-foreground">{item.body}</p>
               </div>
-            ))}
-          </dl>
+            </Reveal>
+          ))}
+        </ol>
+      </PageContainer>
+
+      {/* Handbook download (gated behind registration) */}
+      <HandbookDownload />
+
+      {/* Who should attend */}
+      <section className="border-y border-border bg-muted/50">
+        <PageContainer className="py-14 sm:py-20">
+          <SectionHeading>Who should attend?</SectionHeading>
+          <Reveal delay={100}>
+            <p className="mt-6 max-w-3xl text-lg text-muted-foreground">
+              ITPLC 2027 is for all pastors, zonal managers, coordinators and leaders serving in the LoveWorld Ministry
+              of Teens and Youth, alongside delegates nominated by their Church or Zonal leadership.
+            </p>
+          </Reveal>
+
+          <div className="mt-10 grid gap-8 lg:grid-cols-[1fr_1.4fr]">
+            {/* Age groups */}
+            <div>
+              <h3 className="font-display text-sm font-bold tracking-wider text-primary uppercase">Age groups</h3>
+              <ul className="mt-4 grid gap-3">
+                {ageGroups.map((group, index) => (
+                  <Reveal
+                    as="li"
+                    key={group.label}
+                    delay={index * 120}
+                    className="flex items-center gap-4 rounded-2xl border border-border bg-card px-5 py-4"
+                  >
+                    <NumberBadge index={index} />
+                    <div>
+                      <p className="font-bold">{group.label}</p>
+                      <p className="text-muted-foreground">{group.range}</p>
+                    </div>
+                  </Reveal>
+                ))}
+              </ul>
+            </div>
+
+            {/* Participation categories: handbook table style */}
+            <div>
+              <h3 className="font-display text-sm font-bold tracking-wider text-primary uppercase">
+                Participation categories
+              </h3>
+              <div className="mt-4 overflow-hidden rounded-2xl border border-border bg-card">
+                <div className="bg-primary px-5 py-3 text-sm font-bold tracking-wider text-primary-foreground uppercase">
+                  Category
+                </div>
+                <ul className="divide-y divide-border">
+                  {categories.map((category) => (
+                    <li key={category} className="px-5 py-3 font-semibold">
+                      {category}
+                    </li>
+                  ))}
+                  <li className="px-5 py-3">
+                    <span className="font-semibold">Nominated Delegates</span>
+                    <span className="text-muted-foreground">
+                      {' '}
+                      — Teenagers and Youth selected by their Church or Zonal leadership to participate in the
+                      conference.
+                    </span>
+                  </li>
+                </ul>
+              </div>
+            </div>
+          </div>
         </PageContainer>
       </section>
 
-      {/* History */}
+      {/* Journey */}
       <PageContainer className="grid gap-10 py-14 sm:py-20 lg:grid-cols-[1fr_1.4fr] lg:gap-16">
-        <h2 className="text-3xl font-bold sm:text-4xl">The journey so far</h2>
+        <div>
+          <SectionHeading>The journey so far</SectionHeading>
+          <Reveal delay={100}>
+            <p className="mt-4 font-display text-lg font-bold">From the Inaugural Gathering to a Landmark 10th Edition</p>
+            <div className="mt-5 space-y-4 text-muted-foreground">
+              <p>
+                Since its inaugural edition in 2018, the International Teens Pastors &amp; Leaders Conference with Pastor
+                Chris has provided a platform for spiritual impartation, leadership development and ministry training.
+              </p>
+              <p>
+                Through the years, the conference has advanced in step with the ministry’s direction and agenda,
+                inspiring greater commitment to the Word, soul winning and effective leadership.
+              </p>
+            </div>
+          </Reveal>
+        </div>
+
         <ol className="relative space-y-10 border-l border-border pl-8">
-          {history.map((item) => (
-            <li key={item.when} className="relative">
+          {milestones.map((item, index) => (
+            <Reveal as="li" key={item.when} delay={index * 150} className="relative">
               <span
                 aria-hidden
-                className={`absolute top-1.5 -left-[39px] size-3 rounded-full ${
-                  item.current
-                    ? 'bg-primary ring-4 ring-primary/20'
-                    : 'bg-muted-foreground/40'
-                }`}
+                className="absolute top-1.5 -left-[39px] size-3 rounded-full"
+                style={{
+                  backgroundColor: item.current ? PINK : cycle[index % cycle.length].bg,
+                  boxShadow: item.current ? `0 0 0 4px ${PINK}33` : undefined,
+                  opacity: item.current ? 1 : 0.6,
+                }}
               />
               <p className="text-sm font-semibold text-primary">{item.when}</p>
               <h3 className="mt-1 text-xl font-bold">{item.title}</h3>
               <p className="mt-2 text-muted-foreground">{item.body}</p>
-            </li>
+              <p
+                className="mt-3 inline-block rounded-full px-4 py-1.5 text-sm font-bold"
+                style={{ backgroundColor: cycle[index % cycle.length].bg, color: cycle[index % cycle.length].fg }}
+              >
+                {item.stat}
+              </p>
+            </Reveal>
           ))}
         </ol>
       </PageContainer>
 
       {/* CTA */}
       <PageContainer className="pb-16 sm:pb-24">
-        <div className="flex flex-col items-start justify-between gap-6 rounded-3xl bg-primary p-8 text-primary-foreground sm:flex-row sm:items-center sm:p-10">
-          <div>
-            <h2 className="text-2xl font-bold sm:text-3xl">Be part of it.</h2>
-            <p className="mt-2 text-primary-foreground/80">
-              Register online and complete your payment with your zone.
-            </p>
+        <Reveal className="rounded-3xl bg-primary p-8 text-primary-foreground sm:p-12">
+          <div className="mb-6 flex h-1.5 w-20 overflow-hidden rounded-full" aria-hidden>
+            <span className="flex-1 bg-white/60" />
+            <span className="flex-1" style={{ backgroundColor: PINK }} />
+            <span className="flex-1" style={{ backgroundColor: YELLOW }} />
           </div>
-          <Link
-            to={paths.public.register}
-            className="group inline-flex h-12 shrink-0 items-center gap-2 rounded-full bg-white px-6 font-display text-sm font-bold text-[#14172b] transition-colors duration-300 hover:bg-[#14172b] hover:text-white"
-          >
-            Register now
-            <ArrowUpRight
-              size={16}
-              className="transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5"
-            />
-          </Link>
-        </div>
+
+          <div className="flex flex-col items-start justify-between gap-8 lg:flex-row lg:items-end">
+            <div className="max-w-2xl">
+              <h2 className="text-3xl font-extrabold tracking-tight uppercase sm:text-4xl">
+                Be part of the landmark 10th edition
+              </h2>
+              <p className="mt-4 text-lg text-primary-foreground/85">
+                Join pastors, leaders, Teenagers and Youth from around the world for ITPLC 2027 with Pastor Chris. Be
+                equipped through the Word, training and impartation for greater effectiveness in the end-time harvest.
+              </p>
+              <p className="mt-5 font-display text-lg font-bold" style={{ color: YELLOW }}>
+                7–10 January 2027 | LoveWorld City, Asese, Nigeria
+              </p>
+            </div>
+
+            <Link
+              to={paths.public.register}
+              className="group inline-flex h-12 shrink-0 items-center gap-2 rounded-full bg-white px-6 font-display text-sm font-bold text-[#14172b] uppercase transition-colors duration-300 hover:bg-[#14172b] hover:text-white"
+            >
+              Register now
+              <ArrowUpRight
+                size={16}
+                className="transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5"
+              />
+            </Link>
+          </div>
+
+          <p className="mt-8 text-xs font-semibold tracking-widest text-primary-foreground/70 uppercase">
+            Be inspired. Be equipped. For greater impact.
+          </p>
+        </Reveal>
       </PageContainer>
     </>
   )

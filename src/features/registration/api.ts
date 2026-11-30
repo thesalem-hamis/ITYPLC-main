@@ -47,16 +47,18 @@ export class RegistrationSubmitError extends Error {
 
 export async function submitRegistration(
   values: RegistrationFormValues,
-): Promise<void> {
+): Promise<string | null> {
   if (!isSupabaseConfigured) {
     throw new RegistrationSubmitError('not-configured')
   }
 
-  const { error } = await supabase.functions.invoke('register', {
+  const { data, error } = await supabase.functions.invoke('register', {
     body: toRegistrationPayload(values),
   })
 
-  if (!error) return
+  if (!error) {
+    return (data as { handbookToken?: string | null } | null)?.handbookToken ?? null
+  }
 
   // supabase-js surfaces the HTTP status on the error's response context.
   const status =

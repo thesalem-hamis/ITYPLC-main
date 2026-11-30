@@ -18,7 +18,7 @@ import { PageContainer } from './PageContainer'
 
 interface PageHeaderProps {
   title: string
-  /** Small label above the title, e.g. "About ITYPLC" */
+  /** Small label above the title, e.g. "About ITPLC" */
   eyebrow?: string
   /** Supporting line under the title */
   intro?: string

@@ -38,7 +38,7 @@ export class BrevoClient {
   constructor({
     apiKey,
     senderEmail,
-    senderName = "ITYPLC 2027",
+    senderName = "ITPLC 2027",
     maxRetries = 3,
     baseDelayMs = 1000,
   }: {
@@ -146,7 +146,7 @@ import { serve } from "https://deno.land/std@0.223.0/http/server.ts";
 
 const BREVO_API_KEY = Deno.env.get("BREVO_API_KEY");
 const BREVO_SENDER_EMAIL = Deno.env.get("BREVO_SENDER_EMAIL");
-const BREVO_SENDER_NAME = Deno.env.get("BREVO_SENDER_NAME") || "ITYPLC 2027";
+const BREVO_SENDER_NAME = Deno.env.get("BREVO_SENDER_NAME") || "ITPLC 2027";
 const SEND_EMAIL_HOOK_SECRET = Deno.env.get("SEND_EMAIL_HOOK_SECRET");
 
 const MAX_RETRIES = 3;
@@ -287,7 +287,7 @@ function buildEmailHtml(
 </head>
 <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px;">
   <div style="background: linear-gradient(135deg, #f28c28 0%, #df791b 100%); padding: 30px; border-radius: 8px 8px 0 0; text-align: center;">
-    <h1 style="color: white; margin: 0; font-size: 24px; font-weight: 700;">ITYPLC 2027</h1>
+    <h1 style="color: white; margin: 0; font-size: 24px; font-weight: 700;">ITPLC 2027</h1>
     <p style="color: rgba(255,255,255,0.9); margin: 5px 0 0; font-size: 14px;">Conference Administration Portal</p>
   </div>
 
@@ -313,7 +313,7 @@ function buildEmailHtml(
       <a href="mailto:${supportEmail}" style="color: #f28c28;">${supportEmail}</a>.
     </p>
     <p style="color: #888; font-size: 12px; margin: 10px 0 0;">
-      © ${currentYear} ITYPLC 2027. All rights reserved.
+      © ${currentYear} ITPLC 2027. All rights reserved.
     </p>
   </div>
 </body>
@@ -338,7 +338,7 @@ function getButtonText(eventType: string): string {
 function getHeadline(eventType: string): string {
   switch (eventType) {
     case "signup":
-      return "Welcome to ITYPLC 2027";
+      return "Welcome to ITPLC 2027";
     case "recovery":
       return "Reset Your Password";
     case "invite":
@@ -346,7 +346,7 @@ function getHeadline(eventType: string): string {
     case "email_change":
       return "Confirm Your New Email";
     case "magic_link":
-      return "Sign In to ITYPLC 2027";
+      return "Sign In to ITPLC 2027";
     case "otp":
       return "Your Verification Code";
     default:
@@ -357,19 +357,19 @@ function getHeadline(eventType: string): string {
 function getBodyText(eventType: string, email: string): string {
   switch (eventType) {
     case "signup":
-      return `Thank you for registering for ITYPLC 2027. Please confirm your email address (${email}) to complete your account setup.`;
+      return `Thank you for registering for ITPLC 2027. Please confirm your email address (${email}) to complete your account setup.`;
     case "recovery":
-      return `You requested a password reset for your ITYPLC 2027 account (${email}). Click the button below to create a new password.`;
+      return `You requested a password reset for your ITPLC 2027 account (${email}). Click the button below to create a new password.`;
     case "invite":
-      return `You have been invited to join the ITYPLC 2027 administration team. Click below to accept the invitation and set up your account.`;
+      return `You have been invited to join the ITPLC 2027 administration team. Click below to accept the invitation and set up your account.`;
     case "email_change":
       return `You requested to change your email address to ${email}. Please confirm this change.`;
     case "magic_link":
-      return `Click below to sign in to your ITYPLC 2027 administration account.`;
+      return `Click below to sign in to your ITPLC 2027 administration account.`;
     case "otp":
-      return `Use the verification code below to complete your ITYPLC 2027 sign in.`;
+      return `Use the verification code below to complete your ITPLC 2027 sign in.`;
     default:
-      return `Please confirm your email address (${email}) for ITYPLC 2027.`;
+      return `Please confirm your email address (${email}) for ITPLC 2027.`;
   }
 }
 
@@ -535,18 +535,18 @@ serve(async (req: Request): Promise<Response> => {
 function getSubjectForType(type: string): string {
   switch (type) {
     case "signup":
-      return "Confirm your ITYPLC 2027 account";
+      return "Confirm your ITPLC 2027 account";
     case "recovery":
-      return "Reset your ITYPLC 2027 password";
+      return "Reset your ITPLC 2027 password";
     case "invite":
-      return "ITYPLC 2027 Admin Invitation";
+      return "ITPLC 2027 Admin Invitation";
     case "email_change":
       return "Confirm your new email address";
     case "magic_link":
-      return "Sign in to ITYPLC 2027";
+      return "Sign in to ITPLC 2027";
     case "otp":
-      return "Your ITYPLC 2027 verification code";
+      return "Your ITPLC 2027 verification code";
     default:
-      return "Confirm your email address - ITYPLC 2027";
+      return "Confirm your email address - ITPLC 2027";
   }
 }

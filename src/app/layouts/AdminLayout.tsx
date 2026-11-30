@@ -6,6 +6,7 @@ import { paths } from '@/app/router/paths'
 const navItems = [
   { to: paths.admin.root, label: 'Dashboard', end: true },
   { to: paths.admin.participants, label: 'Participants' },
+  { to: paths.admin.books, label: 'Books & Publications' },
   { to: paths.admin.zones, label: 'Zones' },
   { to: paths.admin.payments, label: 'Payments' },
   { to: paths.admin.imports, label: 'Imports' },
@@ -17,7 +18,7 @@ export function AdminLayout() {
     <div className="flex min-h-svh flex-col md:flex-row">
       <aside className="flex flex-col border-b bg-muted/40 p-4 md:w-60 md:border-r md:border-b-0">
         <div className="flex items-center justify-between gap-2 md:block">
-          <p className="mb-4 font-semibold">ITYPLC HQ</p>
+          <p className="mb-4 font-semibold">ITPLC HQ</p>
           <div className="md:hidden">
             <UserMenu />
           </div>

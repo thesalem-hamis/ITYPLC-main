@@ -164,6 +164,79 @@ export type Database = {
         Update: never
         Relationships: []
       }
+      export_batches: {
+        Row: {
+          id: string
+          export_type: 'kingspass' | 'registrations'
+          zone_id: string | null
+          actor_id: string | null
+          status: 'pending' | 'completed' | 'failed'
+          total_rows: number
+          exported_rows: number
+          file_name: string | null
+          created_at: string
+          completed_at: string | null
+        }
+        Insert: {
+          id?: string
+          export_type: 'kingspass' | 'registrations'
+          zone_id?: string | null
+          actor_id?: string | null
+          status?: 'pending' | 'completed' | 'failed'
+          total_rows?: number
+          exported_rows?: number
+          file_name?: string | null
+          created_at?: string
+          completed_at?: string | null
+        }
+        Update: {
+          id?: string
+          export_type?: 'kingspass' | 'registrations'
+          zone_id?: string | null
+          actor_id?: string | null
+          status?: 'pending' | 'completed' | 'failed'
+          total_rows?: number
+          exported_rows?: number
+          file_name?: string | null
+          created_at?: string
+          completed_at?: string | null
+        }
+        Relationships: []
+      }
+      export_rows: {
+        Row: {
+          id: string
+          batch_id: string
+          row_number: number
+          first_name: string | null
+          surname: string | null
+          kingschat_username: string | null
+          designation: string | null
+          title: string | null
+          age_group: string | null
+          zone_id: string | null
+          payment_status: string | null
+          registration_source: string | null
+          exported_at: string
+        }
+        Insert: {
+          id?: string
+          batch_id: string
+          row_number: number
+          first_name?: string | null
+          surname?: string | null
+          kingschat_username?: string | null
+          designation?: string | null
+          title?: string | null
+          age_group?: string | null
+          zone_id?: string | null
+          payment_status?: string | null
+          registration_source?: string | null
+          exported_at?: string
+        }
+        Update: Record<string, never>
+        Relationships: []
+      }
     }
     Views: { [_ in never]: never }
     Functions: {

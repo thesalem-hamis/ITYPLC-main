@@ -28,3 +28,15 @@ verify_jwt = false
 # Validation is enforced inside the function and by DB constraints/policies.
 [functions.register]
 verify_jwt = false
+
+# Handbook download: participants have no account, so a signed token (issued by
+# `register`) is the credential. No JWT required.
+[functions.handbook-download]
+verify_jwt = false
+
+# Participant book + KingsPass export require a signed-in admin (JWT required).
+[functions.participant-book]
+verify_jwt = true
+
+[functions.kings-pass-export]
+verify_jwt = true

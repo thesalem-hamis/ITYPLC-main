@@ -18,16 +18,21 @@ const CORS_HEADERS: Record<string, string> = {
 const MAX_BODY_BYTES = 16_000;
 
 const DESIGNATIONS = [
-  "Bro",
-  "Sis",
-  "Pastor",
-  "Teens Coordinator",
-  "Youth Pastor",
-  "Tevoo Club Leader",
+  "Zonal Manager",
+  "Group Pastor",
+  "Teens Church Pastor",
+  "Youth Church Pastor",
+  "Teens Church Coordinator",
+  "Youth Church Coordinators",
+  "TeeVo Club Presidents",
+  "TeeVo Club Leader/Executive",
+  "Royalties Fellowship Leader",
+  "Cell Leader",
+  "Nominated Delegate",
 ] as const;
 
-const TITLES = ["Bro", "Sis"] as const;
-const AGE_RANGES = ["13–18", "19–25", "26–35"] as const;
+const TITLES = ["Brother", "Sister", "Pastor", "Deacon", "Deaconess"] as const;
+const AGE_RANGES = ["13–18", "19–25", "26–35", "36–above"] as const;
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -46,6 +51,45 @@ function jsonResponse(body: unknown, status = 200): Response {
     status,
     headers: { ...CORS_HEADERS, "Content-Type": "application/json" },
   });
+}
+
+// ------------------------------------------------------------------
+// Handbook access token (HMAC-signed, short-lived)
+// Issued on successful registration so the participant can download the
+// Delegate Handbook without an account. Verified server-side by the
+// `handbook-download` function; the PDF itself is never public.
+// ------------------------------------------------------------------
+
+function b64url(bytes: Uint8Array): string {
+  let bin = "";
+  for (const b of bytes) bin += String.fromCharCode(b);
+  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+async function hmacSign(secret: string, data: string): Promise<string> {
+  const key = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  const sig = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(data));
+  return b64url(new Uint8Array(sig));
+}
+
+async function issueHandbookToken(registrationId: string): Promise<string | null> {
+  const secret = Deno.env.get("HANDBOOK_TOKEN_SECRET")?.trim();
+  if (!secret) {
+    console.error("[register] HANDBOOK_TOKEN_SECRET not set; skipping handbook token");
+    return null;
+  }
+  const exp = Math.floor(Date.now() / 1000) + 7 * 24 * 60 * 60; // 7 days
+  const payload = b64url(
+    new TextEncoder().encode(JSON.stringify({ rid: registrationId, exp })),
+  );
+  const sig = await hmacSign(secret, payload);
+  return `${payload}.${sig}`;
 }
 
 // ------------------------------------------------------------------
@@ -186,12 +230,12 @@ function registrationConfirmationEmail(data: {
     ? `${SITE_URL.replace(/\/+$/, "")}/register`
     : "";
 
-  const subject = "You are registered for ITYPLC 2027";
+  const subject = "You are registered for ITPLC 2027";
 
   const text = [
     `Hi ${data.firstName},`,
     "",
-    "Your registration for ITYPLC 2027 has been received.",
+    "Your registration for ITPLC 2027 has been received.",
     `Zone: ${data.zoneName}`,
     "",
     "Payment is made separately, outside this website. Pay through your zone, and your zone staff will confirm it.",
@@ -209,13 +253,13 @@ function registrationConfirmationEmail(data: {
       <tr><td align="center">
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:16px;overflow:hidden;border:1px solid rgba(20,23,43,0.1);">
           <tr><td style="background:#3340f5;padding:28px 32px;">
-            <p style="margin:0;color:#ffffff;font-size:20px;font-weight:bold;letter-spacing:-0.02em;">ITYPLC 2027</p>
+            <p style="margin:0;color:#ffffff;font-size:20px;font-weight:bold;letter-spacing:-0.02em;">ITPLC 2027</p>
             <p style="margin:6px 0 0;color:rgba(255,255,255,0.85);font-size:13px;">International Teens, Youth, Pastors and Leaders Conference</p>
           </td></tr>
           <tr><td style="padding:32px;">
             <h1 style="margin:0 0 16px;font-size:24px;">You are registered</h1>
             <p style="margin:0 0 16px;font-size:16px;line-height:1.6;">Hi ${name},</p>
-            <p style="margin:0 0 16px;font-size:16px;line-height:1.6;">Your registration for <strong>ITYPLC 2027</strong> has been received.</p>
+            <p style="margin:0 0 16px;font-size:16px;line-height:1.6;">Your registration for <strong>ITPLC 2027</strong> has been received.</p>
             <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 20px;">
               <tr><td style="padding:14px 16px;background:#f1f3f9;border-radius:12px;">
                 <p style="margin:0;font-size:13px;color:#565b78;text-transform:uppercase;letter-spacing:0.06em;">Your zone</p>
@@ -226,7 +270,7 @@ function registrationConfirmationEmail(data: {
             ${registerLink ? `<a href="${registerLink}" style="display:inline-block;background:#3340f5;color:#ffffff;text-decoration:none;font-size:15px;font-weight:bold;padding:14px 24px;border-radius:999px;">Register another person</a>` : ""}
           </td></tr>
           <tr><td style="padding:20px 32px;border-top:1px solid rgba(20,23,43,0.1);">
-            <p style="margin:0;font-size:12px;color:#565b78;">© ITYPLC 2027. All rights reserved.</p>
+            <p style="margin:0;font-size:12px;color:#565b78;">© ITPLC 2027. All rights reserved.</p>
           </td></tr>
         </table>
       </td></tr>
@@ -245,7 +289,7 @@ async function sendBrevo(
 ): Promise<boolean> {
   const apiKey = Deno.env.get("BREVO_API_KEY")?.trim();
   const senderEmail = Deno.env.get("BREVO_SENDER_EMAIL")?.trim();
-  const senderName = Deno.env.get("BREVO_SENDER_NAME")?.trim() || "ITYPLC 2027";
+  const senderName = Deno.env.get("BREVO_SENDER_NAME")?.trim() || "ITPLC 2027";
 
   if (!apiKey || !senderEmail) {
     console.error("[brevo] Missing BREVO_API_KEY or BREVO_SENDER_EMAIL");
@@ -415,5 +459,8 @@ Deno.serve(async (req: Request) => {
     }
   }
 
-  return jsonResponse({ ok: true, id: inserted.id, emailSent }, 201);
+  return jsonResponse(
+    { ok: true, id: inserted.id, emailSent, handbookToken: await issueHandbookToken(inserted.id) },
+    201,
+  );
 });
