@@ -156,18 +156,18 @@
   --card-foreground: #f4f6fb;
   --popover: #0b0c12;
   --popover-foreground: #f4f6fb;
-  --primary: #5c67ff; /* lighter blue so it stays readable on black */
+  --primary: #3340f5; /* same brand blue as light theme */
   --primary-foreground: #ffffff;
   --secondary: #14161f;
   --secondary-foreground: #f4f6fb;
   --muted: #14161f;
-  --muted-foreground: #a3a8c3;
-  --accent: rgb(92 103 255 / 0.15);
+  --muted-foreground: #c8ccdf; /* brighter grey text on dark backgrounds */
+  --accent: rgb(51 64 245 / 0.18);
   --accent-foreground: #f4f6fb;
   --destructive: oklch(0.704 0.191 22.216);
   --border: rgb(255 255 255 / 0.12);
   --input: rgb(255 255 255 / 0.16);
-  --ring: #5c67ff;
+  --ring: #3340f5;
 }
 
 @layer base {
@@ -191,4 +191,3 @@
     @apply font-display tracking-tight;
   }
 }
-

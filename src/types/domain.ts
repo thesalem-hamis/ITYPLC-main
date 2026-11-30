@@ -17,17 +17,24 @@ export type PaymentStatus = Enums['payment_status']
 // Do not rename, merge or reorder without approval. The zone list is NOT duplicated here:
 // the `zones` table is the single source of truth and is loaded from Supabase.
 export const DESIGNATIONS = [
-  'Bro',
-  'Sis',
-  'Pastor',
-  'Teens Coordinator',
-  'Youth Pastor',
-  'Tevoo Club Leader',
+  'Zonal Manager',
+  'Group Pastor',
+  'Teens Church Pastor',
+  'Youth Church Pastor',
+  'Teens Church Coordinator',
+  'Youth Church Coordinators',
+  'TeeVo Club Presidents',
+  'TeeVo Club Leader/Executive',
+  'Royalties Fellowship Leader',
+  'Cell Leader',
+  'Nominated Delegate'
 ] as const
 export type Designation = (typeof DESIGNATIONS)[number]
 
-export const TITLES = ['Bro', 'Sis'] as const
+export const TITLES = ['Brother', 'Sister', 'Pastor', 'Deacon', 'Deaconess'] as const
 export type Title = (typeof TITLES)[number]
 
-export const AGE_RANGES = ['13–18', '19–25', '26–35'] as const
+export const AGE_RANGES = ['13–18', '19–25', '26–35', '36–above'] as const
 export type AgeRange = (typeof AGE_RANGES)[number]
+
+

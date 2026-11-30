@@ -1,138 +1,72 @@
-import { Mail, MessageCircle, Phone } from 'lucide-react'
-
 import { PageContainer } from '@/components/shared/PageContainer'
 import { PageHeader } from '@/components/shared/PageHeader'
 
-// Fill these in when the team approves them. Anything left as null stays hidden.
-const contact = {
-  kingschat: null as string | null,
-  phone: null as string | null,
-  email: null as string | null,
-}
-
-const startWith = [
+const steps = [
   {
-    title: 'Your zone',
-    body: 'Payment, confirmation of payment, and anything about your zone.',
+    title: 'Your Zone or Ministry Centre',
+    body: 'For registration assistance, payment instructions, payment confirmation, QR codes and arrangements for your delegation.',
+    badge: 'bg-primary text-primary-foreground',
   },
   {
-    title: 'Your church or branch',
-    body: 'Your pastor or Teens Coordinator can guide you on who to register with and how your group is attending.',
+    title: 'Your Church',
+    body: 'Your Church Pastor or Teens/Youth Coordinator can guide you on nominations, registration and your Church’s participation, in coordination with your Zone.',
+    badge: 'bg-[#d6168f] text-white',
   },
   {
-    title: 'The conference team',
-    body: 'Problems with the registration form, or mistakes in the details you submitted.',
-  },
-]
-
-const channels = [
-  {
-    label: 'KingsChat',
-    value: contact.kingschat,
-    href: null as string | null,
-    icon: MessageCircle,
-  },
-  {
-    label: 'Phone',
-    value: contact.phone,
-    href: contact.phone ? `tel:${contact.phone.replace(/\s+/g, '')}` : null,
-    icon: Phone,
-  },
-  {
-    label: 'Email',
-    value: contact.email,
-    href: contact.email ? `mailto:${contact.email}` : null,
-    icon: Mail,
+    title: 'Further Registration Assistance',
+    body: (
+      <>
+        Where an important registration matter requires further assistance
+        after consultation with your Zone, contact{' '}
+        <span className="font-semibold text-primary">@talkpwealth</span> on
+        KingsChat.
+      </>
+    ),
+    badge: 'bg-[#ffd27a] text-neutral-900',
   },
 ]
 
 export default function ContactPage() {
-  const available = channels.filter((channel) => channel.value)
-
   return (
     <>
       <PageHeader
         eyebrow="Contact"
-        title="Need help? Reach out."
-        description="Start with your zone. For anything about the website or your registration, reach the conference team."
+        title="Registration Enquiries and Support"
+        description="For guidance on registration, payment and participation, please contact your Zone or Ministry Centre. Your Zonal Manager or designated registration coordinator is your first point of contact."
       />
 
       <PageContainer className="py-14 sm:py-20">
-        <h2 className="text-3xl font-bold sm:text-4xl">Who to talk to first</h2>
-        <ul className="mt-10 grid gap-4 md:grid-cols-3">
-          {startWith.map((item, index) => (
+        <ul className="grid gap-4 md:grid-cols-3">
+          {steps.map((step, index) => (
             <li
-              key={item.title}
+              key={step.title}
               className="rounded-3xl border border-border bg-card p-6 text-card-foreground"
             >
-              <span className="font-display text-sm font-bold text-primary">
+              <span
+                className={`flex size-10 items-center justify-center rounded-full font-display text-sm font-bold ${step.badge}`}
+              >
                 0{index + 1}
               </span>
-              <h3 className="mt-3 text-xl font-bold">{item.title}</h3>
-              <p className="mt-2 text-muted-foreground">{item.body}</p>
+              <h3 className="mt-5 text-xl font-bold">{step.title}</h3>
+              <p className="mt-2 text-muted-foreground">{step.body}</p>
             </li>
           ))}
         </ul>
-      </PageContainer>
 
-      <section className="border-t border-border bg-muted/50">
-        <PageContainer className="grid gap-10 py-14 sm:py-20 lg:grid-cols-[1fr_1.4fr] lg:gap-16">
-          <div>
-            <h2 className="text-3xl font-bold sm:text-4xl">The conference team</h2>
-            <p className="mt-4 text-muted-foreground">
-              When you write, include your full name, your zone and the phone
-              number you registered with.
-            </p>
+        <div className="relative mt-10 overflow-hidden rounded-3xl border border-border bg-card p-8">
+          {/* Handbook-style colour strip */}
+          <div aria-hidden className="absolute inset-x-0 top-0 flex h-1">
+            <span className="flex-1 bg-primary" />
+            <span className="flex-1 bg-[#d6168f]" />
+            <span className="flex-1 bg-[#ffd27a]" />
           </div>
 
-          {available.length > 0 ? (
-            <ul className="space-y-3">
-              {available.map(({ label, value, href, icon: Icon }) => {
-                const content = (
-                  <>
-                    <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-accent text-primary">
-                      <Icon size={20} strokeWidth={1.8} aria-hidden />
-                    </span>
-                    <span>
-                      <span className="block text-xs font-medium tracking-wider text-muted-foreground uppercase">
-                        {label}
-                      </span>
-                      <span className="block font-display text-lg font-bold">
-                        {value}
-                      </span>
-                    </span>
-                  </>
-                )
-
-                return (
-                  <li key={label}>
-                    {href ? (
-                      <a
-                        href={href}
-                        className="flex items-center gap-4 rounded-3xl border border-border bg-card p-5 transition-colors hover:border-primary"
-                      >
-                        {content}
-                      </a>
-                    ) : (
-                      <div className="flex items-center gap-4 rounded-3xl border border-border bg-card p-5">
-                        {content}
-                      </div>
-                    )}
-                  </li>
-                )
-              })}
-            </ul>
-          ) : (
-            <div className="rounded-3xl border border-dashed border-border bg-card p-8">
-              <h3 className="text-xl font-bold">Contact details are coming.</h3>
-              <p className="mt-2 text-muted-foreground">
-                They will be published here soon. For now, speak to your zone,
-                your pastor or your Teens Coordinator.
-              </p>
-            </div>
-          )}
-        </PageContainer>
-      </section>
+          <p className="max-w-2xl text-lg text-foreground">
+            When you write, include your full name, your zone, church and the
+            phone number/email you registered with.
+          </p>
+        </div>
+      </PageContainer>
     </>
   )
 }

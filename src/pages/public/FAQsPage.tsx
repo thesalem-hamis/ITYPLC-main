@@ -1,41 +1,41 @@
+import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { ChevronDown } from 'lucide-react'
 
+import { HeroHeader } from '@/components/shared/HeroHeader'
 import { PageContainer } from '@/components/shared/PageContainer'
-import { PageHeader } from '@/components/shared/PageHeader'
 import { paths } from '@/app/router/paths'
 
-const groups = [
-  {
-    title: 'The conference',
-    items: [
-      {
-        question: 'What is ITYPLC?',
-        answer:
-          'The International Teens, Youth, Pastors and Leaders Conference. It is a LoveWorld Teens Ministry gathering where teens, youth, pastors and leaders are taught, trained and imparted for the work of the ministry.',
-      },
-      {
-        question: 'When is the conference?',
-        answer: '7th to 12th January 2027.',
-      },
-      {
-        question: 'Where is it holding?',
-        answer: 'The venue will be announced on this website.',
-      },
-      {
-        question: 'Who is it for?',
-        answer:
-          'Participants fall into three age ranges: 13–18, 19–25 and 26–35. Pastors, Teens Coordinators, Youth Pastors and Tevoo Club Leaders register with their designation.',
-      },
-    ],
-  },
+type FAQGroup = {
+  title: string
+  /** Small bar beside the group title */
+  bar: string
+  /** Chevron colour while an item is open */
+  chevron: string
+  items: { question: string; answer: ReactNode }[]
+}
+
+const groups: FAQGroup[] = [
   {
     title: 'Registration',
+    bar: 'bg-primary',
+    chevron: 'group-open:text-primary',
     items: [
       {
         question: 'How do I register?',
-        answer:
-          'Go to the Register page and fill in the form. Choose your zone, give your church or branch, and add a parent or guardian’s contact details. Then submit.',
+        answer: (
+          <>
+            Go to the Register page and fill in the form. Choose your zone,
+            give your church or branch, and add a parent or guardian’s contact
+            details. Then submit.{' '}
+            <Link
+              to={paths.public.register}
+              className="font-semibold text-primary underline-offset-4 hover:underline"
+            >
+              Register here
+            </Link>
+          </>
+        ),
       },
       {
         question: 'When does registration open and close?',
@@ -44,7 +44,7 @@ const groups = [
       {
         question: 'What should I have ready?',
         answer:
-          'Your full name, phone number and email, your KingsChat username, your zone and your church or branch, and a parent or guardian’s email and phone number.',
+          'For every delegate under 18, the parent’s or guardian’s email address and phone number must be provided during registration, particularly where official communication is required to obtain consent for the delegate’s participation in the conference.',
       },
       {
         question: 'What is my KingsChat username?',
@@ -64,27 +64,29 @@ const groups = [
       {
         question: 'I cannot find my zone. What do I do?',
         answer:
-          'Speak to your pastor or Teens Coordinator, or reach the conference team through the Contact page.',
+          'Kindly speak to your Pastor or Coordinator or contact us through your Zonal Manager.',
       },
     ],
   },
   {
     title: 'Payment',
+    bar: 'bg-[#d6168f]',
+    chevron: 'group-open:text-[#d6168f]',
     items: [
       {
         question: 'Do I pay on this website?',
         answer:
-          'No. Payment happens outside this website, through your zone.',
+          'No. Payment happens outside of this website through your Zone/Ministry Center.',
       },
       {
         question: 'If I register, does that mean I have paid?',
         answer:
-          'No. Registration and payment are recorded separately. You are registered as soon as you submit the form. Your zone staff confirm your payment afterwards.',
+          'No. Registration and payment are processed separately. Your registration is recorded once you submit the form. Your Zonal Manager coordinates payments centrally, and your QR code will be issued once your payment has been received and confirmed by the Ministry HQ.',
       },
       {
         question: 'How do I know my payment has been confirmed?',
         answer:
-          'Your zone staff record it. If you are unsure, check with your zone.',
+          'Your QR code will be issued once your payment has been received and confirmed by the Ministry HQ. For updates on your payment status, please contact your Zonal Manager or designated registration coordinator for your Zone.',
       },
     ],
   },
@@ -93,7 +95,7 @@ const groups = [
 export default function FAQsPage() {
   return (
     <>
-      <PageHeader
+      <HeroHeader
         eyebrow="FAQs"
         title="Straight answers."
         description="Everything you need to know before you register."
@@ -106,21 +108,30 @@ export default function FAQsPage() {
               key={group.title}
               className="grid gap-6 lg:grid-cols-[1fr_2fr] lg:gap-16"
             >
-              <h2 className="text-2xl font-bold sm:text-3xl lg:sticky lg:top-28 lg:self-start">
-                {group.title}
-              </h2>
+              <div className="lg:sticky lg:top-28 lg:self-start">
+                <span
+                  aria-hidden
+                  className={`mb-4 block h-1 w-10 rounded-full ${group.bar}`}
+                />
+                <h2 className="text-2xl font-bold sm:text-3xl">{group.title}</h2>
+              </div>
 
               <div className="border-t border-border">
                 {group.items.map((item) => (
-                  <details key={item.question} className="group border-b border-border">
+                  <details
+                    key={item.question}
+                    className="group border-b border-border"
+                  >
                     <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-5 font-display text-lg font-semibold [&::-webkit-details-marker]:hidden">
                       {item.question}
                       <ChevronDown
                         aria-hidden
-                        className="size-5 shrink-0 text-muted-foreground transition-transform duration-300 group-open:rotate-180 group-open:text-primary"
+                        className={`size-5 shrink-0 text-muted-foreground transition-transform duration-300 group-open:rotate-180 ${group.chevron}`}
                       />
                     </summary>
-                    <p className="pr-9 pb-5 text-muted-foreground">{item.answer}</p>
+                    <p className="pr-9 pb-5 text-muted-foreground">
+                      {item.answer}
+                    </p>
                   </details>
                 ))}
               </div>
@@ -128,20 +139,21 @@ export default function FAQsPage() {
           ))}
         </div>
 
-        <div className="mt-16 flex flex-col items-start justify-between gap-4 rounded-3xl border border-border bg-card p-8 sm:flex-row sm:items-center">
+        <div className="relative mt-16 flex flex-col items-start justify-between gap-4 overflow-hidden rounded-3xl border border-border bg-card p-8 sm:flex-row sm:items-center">
+          {/* Handbook-style colour strip */}
+          <div aria-hidden className="absolute inset-x-0 top-0 flex h-1">
+            <span className="flex-1 bg-primary" />
+            <span className="flex-1 bg-[#d6168f]" />
+            <span className="flex-1 bg-[#ffd27a]" />
+          </div>
+
           <div>
             <h2 className="text-xl font-bold">Still have a question?</h2>
             <p className="mt-1 text-muted-foreground">
-              Start with your zone, then reach the conference team.
+              Please contact your Church Pastor/Coordinator or Your Zonal Manager.
             </p>
           </div>
           <div className="flex flex-wrap gap-3">
-            <Link
-              to={paths.public.contact}
-              className="inline-flex h-11 items-center rounded-full border border-border px-5 font-display text-sm font-semibold transition-colors hover:bg-accent"
-            >
-              Contact us
-            </Link>
             <Link
               to={paths.public.register}
               className="inline-flex h-11 items-center rounded-full bg-primary px-5 font-display text-sm font-bold text-primary-foreground transition-colors hover:bg-primary/85"
