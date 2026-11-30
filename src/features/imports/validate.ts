@@ -39,8 +39,8 @@ export interface ParsedFile {
 export interface ExistingParticipant {
   first_name: string
   surname: string
-  payment_status: 'paid' | 'unpaid'
-  source: 'online' | 'bulk_upload'
+  payment_status: 'paid' | 'unpaid' | 'refunded'
+  registration_source: 'public' | 'zone_bulk_upload'
 }
 
 const normaliseHeader = (value: string) => value.replace(/^\uFEFF/, '').trim().toLowerCase().replace(/\s+/g, ' ')
@@ -150,7 +150,7 @@ export function flagDuplicates(rows: PreviewRow[], existing: readonly ExistingPa
     const matches = existingByKey.get(key) ?? []
     if (matches.length > 0) {
       const first = matches[0] as ExistingParticipant
-      const via = first.source === 'online' ? 'registered online' : 'already uploaded'
+      const via = first.registration_source === 'public' ? 'registered online' : 'already uploaded'
       duplicates.push({
         kind: 'existing',
         description: `${matches.length === 1 ? 'A participant with this name is' : `${matches.length} participants with this name are`} already in your zone (${via}, ${first.payment_status})`,

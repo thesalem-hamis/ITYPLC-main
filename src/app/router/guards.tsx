@@ -35,7 +35,10 @@ export function RequireRole({ allow, children }: RequireRoleProps) {
     return <Navigate to={loginPath} replace state={{ from: location.pathname }} />
   }
   if (!profile) {
-    return <Navigate to="/" replace />
+    // Signed in but not linked to a profile: send them back to the matching login
+    // rather than the public home page.
+    const loginPath = allow[0] === 'hq_admin' ? paths.admin.login : paths.zone.login
+    return <Navigate to={loginPath} replace />
   }
 
   if (!allow.includes(profile.role)) {

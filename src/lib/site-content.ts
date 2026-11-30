@@ -34,11 +34,11 @@ export const faqs = [
   },
   {
     question: 'Do I pay on this website?',
-    answer: 'No. Payment happens outside this website. Your zone staff confirm that you have paid.',
+    answer: 'No. Payment happens outside this website. Your zonal manager confirm that you have paid.',
   },
   {
     question: 'If I register, does that mean I have paid?',
-    answer: 'No. Registration and payment are recorded separately. You are registered as soon as you submit the form, and your payment is confirmed by zone staff afterwards.',
+    answer: 'No. Registration and payment are recorded separately. You are registered as soon as you submit the form, and your payment is confirmed by zonal manager afterwards.',
   },
   {
     question: 'What is my KingsChat username?',

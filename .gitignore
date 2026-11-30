@@ -19,6 +19,10 @@ dist-ssr
 supabase/.env
 supabase/.env.*
 !supabase/.env.example
+# Edge Functions read their own env file (local dev only).
+supabase/functions/.env
+supabase/functions/.env.*
+!supabase/functions/.env.example
 
 # Editor directories and files
 .vscode/*

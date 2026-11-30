@@ -1,115 +1,85 @@
+// POST /functions/v1/zone-lookup
+//
+// Public (verify_jwt = false). Given a permanent Zone ID (e.g. ITY-Z001) it
+// reports whether the zone exists and whether it has been activated. It never
+// reveals the zone's private admin email: knowing a Zone ID alone must not be
+// enough to activate a zone.
+//
+// Body: { "zone_id_code": "ITY-Z001" }
 
+import { createClient } from "npm:@supabase/supabase-js@2";
 
-import { serve } from "https://deno.land/std@0.223.0/http/server.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.50.0";
+const SITE_URL = Deno.env.get("SITE_URL")?.trim();
+const CORS_HEADERS: Record<string, string> = {
+  "Access-Control-Allow-Origin": SITE_URL && SITE_URL.length > 0 ? SITE_URL : "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Vary": "Origin",
+};
 
-// ------------------------------------------------------------------
-// Configuration
-// ------------------------------------------------------------------
-
-const SUPABASE_URL = Deno.env.get("SUPABASE_URL");
-const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-
-if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) {
-  console.error("Missing Supabase service role configuration");
-}
-
-// ------------------------------------------------------------------
-// Helpers
-// ------------------------------------------------------------------
-
-function jsonResponse(data: unknown, status: number = 200): Response {
-  return new Response(JSON.stringify(data), {
+function json(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
     status,
-    headers: { "content-type": "application/json" },
+    headers: { ...CORS_HEADERS, "Content-Type": "application/json" },
   });
 }
 
-// ------------------------------------------------------------------
-// Main handler
-// ------------------------------------------------------------------
+Deno.serve(async (req: Request) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: CORS_HEADERS });
+  if (req.method !== "POST") return json({ error: "Method not allowed." }, 405);
 
-serve(async (req: Request): Promise<Response> => {
-  // Handle CORS preflight
-  if (req.method === "OPTIONS") {
-    return new Response("ok", {
-      headers: {
-        "access-control-allow-origin": "*",
-        "access-control-allow-methods": "POST, OPTIONS",
-        "access-control-allow-headers": "content-type",
-      },
-    });
-  }
+  const url = Deno.env.get("SUPABASE_URL");
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!url || !serviceKey) return json({ error: "Server misconfigured." }, 500);
 
-  // Only allow POST
-  if (req.method !== "POST") {
-    return jsonResponse({ error: "Method not allowed" }, 405);
-  }
-
-  if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) {
-    return jsonResponse({ error: "Service misconfigured" }, 500);
-  }
-
-  // Read request body
-  let body: { zone_id_code?: string };
+  let raw: unknown;
   try {
-    body = (await req.json()) as { zone_id_code?: string };
+    raw = await req.json();
   } catch {
-    return jsonResponse({ error: "Invalid request body" }, 400);
+    return json({ error: "Invalid JSON body." }, 400);
   }
 
-  const { zone_id_code } = body;
-
-  if (!zone_id_code || typeof zone_id_code !== "string") {
-    return jsonResponse({ error: "Zone ID code is required" }, 400);
+  const code = (raw as { zone_id_code?: unknown })?.zone_id_code;
+  if (typeof code !== "string" || code.trim().length === 0) {
+    return json({ error: "Zone ID is required." }, 400);
   }
 
-  // Initialize Supabase admin client
-  const supabaseAdmin = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
-    auth: { persistSession: false },
+  const admin = createClient(url, serviceKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
   });
 
-  // Look up the zone by Zone ID code
-  const { data: zone, error: zoneError } = await supabaseAdmin
+  const { data: zone, error } = await admin
     .from("zones")
-    .select("id, name, zone_id_code, is_activated, admin_email, activated_at")
-    .eq("zone_id_code", zone_id_code.trim())
-    .single();
+    .select("id, name, zone_id_code, is_activated, activated_at")
+    .eq("zone_id_code", code.trim().toUpperCase())
+    .maybeSingle();
 
-  if (zoneError || !zone) {
-    return jsonResponse({ exists: false }, 404);
+  if (error) {
+    console.error("[zone-lookup] query failed:", error.message);
+    return json({ error: "Lookup failed." }, 500);
   }
+  if (!zone) return json({ exists: false });
 
-  // Check for pending activation code (not yet activated)
   let hasPendingActivation = false;
-  let activationEmail: string | null = null;
-
   if (!zone.is_activated) {
-    const { data: activationCode } = await supabaseAdmin
+    const { data: pending } = await admin
       .from("zone_activation_codes")
-      .select("email, expires_at, used_at")
+      .select("id")
       .eq("zone_id", zone.id)
+      .eq("kind", "zone_activation")
       .is("used_at", null)
       .gt("expires_at", new Date().toISOString())
       .maybeSingle();
-
-    if (activationCode) {
-      hasPendingActivation = true;
-      activationEmail = activationCode.email ?? null;
-    }
+    hasPendingActivation = Boolean(pending);
   }
 
-  // Determine the email to display for login/activation
-  const email = zone.admin_email || activationEmail || null;
-
-  return jsonResponse({
+  return json({
     exists: true,
     zoneId: zone.id,
     zoneName: zone.name,
     zoneIdCode: zone.zone_id_code,
     activated: zone.is_activated,
     activatedAt: zone.activated_at,
-    email,
     hasPendingActivation,
   });
 });

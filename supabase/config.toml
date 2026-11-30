@@ -24,6 +24,22 @@ verify_jwt = false
 [functions.zone-lookup]
 verify_jwt = false
 
+# Public first-time zone activation: the zone has no account yet, so the
+# authorization code + password are the credentials.
+[functions.zone-activate]
+verify_jwt = false
+
+# Public staff invitation claim: the invited person has no account yet.
+[functions.staff-activate]
+verify_jwt = false
+
+# HQ-only staff management.
+[functions.staff-invite]
+verify_jwt = true
+
+[functions.staff-set-active]
+verify_jwt = true
+
 # Public registration endpoint: called by anonymous visitors, so no JWT required.
 # Validation is enforced inside the function and by DB constraints/policies.
 [functions.register]

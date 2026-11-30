@@ -9,8 +9,13 @@ export interface AuthState {
   /** True until the initial session + profile lookup has finished. */
   loading: boolean
   role: AppRole | null
+  /** True while Supabase is completing a password-recovery link. */
+  recovery: boolean
+  setRecovery: (value: boolean) => void
   signIn: (email: string, password: string) => Promise<void>
   signOut: () => Promise<void>
+  resetPassword: (email: string) => Promise<void>
+  completePasswordReset: (password: string) => Promise<void>
 }
 
 export const AuthContext = createContext<AuthState | undefined>(undefined)

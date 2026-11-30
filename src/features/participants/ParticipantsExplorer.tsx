@@ -84,8 +84,8 @@ export function ParticipantsExplorer({ defaultPayment = 'all', withPaymentAction
                 }}
               >
                 <option value="all">Online and bulk upload</option>
-                <option value="online">Online only</option>
-                <option value="bulk_upload">Bulk upload only</option>
+                <option value="public">Online only</option>
+                <option value="zone_bulk_upload">Bulk upload only</option>
               </Select>
             )}
           </FormField>
@@ -137,9 +137,9 @@ export function ParticipantsExplorer({ defaultPayment = 'all', withPaymentAction
                     </td>
                     <td className="px-4 py-3">{row.kingschat_username}</td>
                     <td className="px-4 py-3">{row.designation}</td>
-                    <td className="px-4 py-3">{row.age_range}</td>
+                    <td className="px-4 py-3">{row.age_group}</td>
                     <td className="px-4 py-3">
-                      {row.source === 'online' ? 'Online' : 'Bulk upload'}, {dateFormat.format(new Date(row.created_at))}
+                      {row.registration_source === 'public' ? 'Online' : 'Bulk upload'}, {dateFormat.format(new Date(row.created_at))}
                     </td>
                     <td className="px-4 py-3 font-medium">{row.payment_status === 'paid' ? 'Paid' : 'Unpaid'}</td>
                     {withPaymentActions ? (

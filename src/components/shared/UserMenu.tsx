@@ -18,12 +18,13 @@ export function UserMenu() {
 
   const email = session?.user?.email ?? 'Signed in'
   const roleLabel = profile?.role === 'hq_admin' ? 'HQ Admin' : 'Zone Admin'
+  const name = profile?.display_name?.trim()
 
   return (
     <div className="flex items-center gap-3 border-t border-border pt-4 md:border-t-0 md:border-l md:pt-0 md:pl-4">
       <div className="min-w-0">
-        <p className="truncate text-sm font-semibold">{email}</p>
-        <p className="text-xs text-muted-foreground">{roleLabel}</p>
+        <p className="truncate text-sm font-semibold">{name || email}</p>
+        <p className="truncate text-xs text-muted-foreground">{name ? email : roleLabel}</p>
       </div>
       <button
         type="button"

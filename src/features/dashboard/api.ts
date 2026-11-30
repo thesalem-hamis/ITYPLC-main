@@ -18,8 +18,8 @@ export async function fetchRegistrationCounts(): Promise<RegistrationCounts> {
     head(),
     head().eq('payment_status', 'paid'),
     head().eq('payment_status', 'unpaid'),
-    head().eq('source', 'online'),
-    head().eq('source', 'bulk_upload'),
+    head().eq('registration_source', 'public'),
+    head().eq('registration_source', 'zone_bulk_upload'),
   ])
   for (const result of [total, paid, unpaid, online, bulk]) if (result.error) throw result.error
   return {

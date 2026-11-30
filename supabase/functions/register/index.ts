@@ -240,7 +240,7 @@ function registrationConfirmationEmail(data: {
     "Your registration for ITPLC 2027 has been received.",
     `Zone: ${data.zoneName}`,
     "",
-    "Payment is made separately, outside this website. Pay through your zone, and your zone staff will confirm it.",
+    "Payment is made separately, outside this website. Pay through your zone, and your zonal manager will confirm it.",
     "",
     homeLink ? `Website: ${homeLink}` : "",
     "The International Teens, Youth, Pastors and Leaders Conference",
@@ -293,14 +293,17 @@ async function sendBrevo(
   subject: string,
   html: string,
   text: string,
-): Promise<boolean> {
+): Promise<{ ok: boolean; error?: string }> {
   const apiKey = Deno.env.get("BREVO_API_KEY")?.trim();
   const senderEmail = Deno.env.get("BREVO_SENDER_EMAIL")?.trim();
   const senderName = Deno.env.get("BREVO_SENDER_NAME")?.trim() || "ITPLC 2027";
 
   if (!apiKey || !senderEmail) {
-    console.error("[brevo] Missing BREVO_API_KEY or BREVO_SENDER_EMAIL");
-    return false;
+    const missing = [!apiKey && "BREVO_API_KEY", !senderEmail && "BREVO_SENDER_EMAIL"]
+      .filter(Boolean)
+      .join(", ");
+    console.error(`[brevo] Missing ${missing}`);
+    return { ok: false, error: `Email service not configured (missing ${missing}).` };
   }
 
   try {
@@ -318,19 +321,26 @@ async function sendBrevo(
         htmlContent: html,
         textContent: text,
         replyTo: { email: senderEmail, name: senderName },
-        tags: ["ityplc-2027", "registration-confirmation"],
+        tags: ["itplc-2027", "registration-confirmation"],
       }),
     });
 
     if (!res.ok) {
       const detail = await res.text().catch(() => "");
+      let message = detail.slice(0, 300);
+      try {
+        const parsed = JSON.parse(detail) as { message?: string; code?: string };
+        message = parsed.message || parsed.code || message;
+      } catch {
+        // keep raw
+      }
       console.error(`[brevo] Failed (${res.status}): ${detail.slice(0, 400)}`);
-      return false;
+      return { ok: false, error: `Brevo ${res.status}: ${message}` };
     }
-    return true;
+    return { ok: true };
   } catch (err) {
     console.error("[brevo] Network error:", err);
-    return false;
+    return { ok: false, error: "Could not reach the email service." };
   }
 }
 
@@ -443,6 +453,7 @@ Deno.serve(async (req: Request) => {
   // Confirmation email (best-effort) + handbook access token.
   const handbookToken = await issueHandbookToken(inserted.id);
   let emailSent = false;
+  let emailError: string | undefined;
   if (input.email) {
     const handbookUrl =
       handbookToken && SITE_URL
@@ -455,14 +466,16 @@ Deno.serve(async (req: Request) => {
       handbookUrl,
     });
 
-    emailSent = await sendBrevo(
+    const result = await sendBrevo(
       [{ email: input.email, name: `${input.first_name} ${input.surname}`.trim() }],
       tpl.subject,
       tpl.html,
       tpl.text,
     );
+    emailSent = result.ok;
+    emailError = result.error;
 
-    if (emailSent && input.guardian_email && input.guardian_email !== input.email) {
+    if (result.ok && input.guardian_email && input.guardian_email !== input.email) {
       await sendBrevo(
         [{ email: input.guardian_email }],
         tpl.subject,
@@ -472,5 +485,8 @@ Deno.serve(async (req: Request) => {
     }
   }
 
-  return jsonResponse({ ok: true, id: inserted.id, emailSent, handbookToken }, 201);
+  return jsonResponse(
+    { ok: true, id: inserted.id, emailSent, emailError, handbookToken },
+    201,
+  );
 });
