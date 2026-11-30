@@ -208,7 +208,7 @@ import { useEffect, useState } from 'react'
 import { Link, NavLink } from 'react-router-dom'
 import { Menu, X, ArrowUpRight } from 'lucide-react'
 
-import logoIcon from '@/assets/logoicon.png'
+import logoIcon from '@/assets/testpro.png'
 import { paths } from '@/app/router/paths'
 
 // Scroll distance (in px) before the navbar turns into the round pill

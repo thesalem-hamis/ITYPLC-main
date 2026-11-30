@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { CSSProperties } from 'react'
 
-import logo from '@/assets/logo.png'
+import logo from '@/assets/test2.png'
 
 const TEXT = 'ITPLC 2027'
 const LETTER_MS = 150 // time between letters
@@ -94,11 +94,12 @@ export function IntroLoader({ onDone }: { onDone: () => void }) {
         style={{ background: BRAND_BLUE, ...panel(0) }}
       >
         <div className="flex flex-col items-center gap-4 sm:gap-6">
+          {/* Really big logo: scales with width and height so it never crowds the text */}
           <img
             src={logo}
             alt=""
             aria-hidden
-            className={`h-[clamp(5rem,28vw,10rem)] w-auto shrink-0 drop-shadow-[0_8px_24px_rgba(0,0,0,0.25)] transition-all duration-500 ${
+            className={`h-[clamp(9rem,min(60vw,48vh),28rem)] w-auto shrink-0 drop-shadow-[0_8px_24px_rgba(0,0,0,0.25)] transition-all duration-500 ${
               mounted ? 'scale-100 opacity-100' : 'scale-90 opacity-0'
             }`}
           />
