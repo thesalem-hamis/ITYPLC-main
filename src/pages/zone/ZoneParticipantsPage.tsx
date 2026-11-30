@@ -1,6 +1,11 @@
-import { PlaceholderPage } from '@/components/shared/PlaceholderPage'
+import { PageContainer } from '@/components/shared/PageContainer'
+import { ParticipantsExplorer } from '@/features/participants/ParticipantsExplorer'
 
 export default function ZoneParticipantsPage() {
-  return <PlaceholderPage title="Zone Participants" />
+  return (
+    <PageContainer className="grid gap-6 py-10">
+      <h1 className="text-3xl font-bold">Participants</h1>
+      <ParticipantsExplorer />
+    </PageContainer>
+  )
 }
-
