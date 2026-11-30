@@ -26,3 +26,27 @@ export function setHandbookToken(token: string): void {
 export function hasHandbookAccess(): boolean {
   return Boolean(getHandbookToken())
 }
+
+/**
+ * Capture a handbook token from the URL (e.g. the link in the confirmation
+ * email: /about?handbookToken=...), store it, and clean the URL. Call once on
+ * app load.
+ */
+export function captureHandbookTokenFromUrl(): void {
+  try {
+    const params = new URLSearchParams(window.location.search)
+    const token = params.get('handbookToken')
+    if (token) {
+      setHandbookToken(token)
+      params.delete('handbookToken')
+      const qs = params.toString()
+      window.history.replaceState(
+        null,
+        '',
+        window.location.pathname + (qs ? `?${qs}` : ''),
+      )
+    }
+  } catch {
+    // ignore
+  }
+}

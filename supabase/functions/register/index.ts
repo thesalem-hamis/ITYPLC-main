@@ -222,6 +222,7 @@ function registrationConfirmationEmail(data: {
   firstName: string;
   surname: string;
   zoneName: string;
+  handbookUrl: string;
 }) {
   const name = escapeHtml(`${data.firstName} ${data.surname}`.trim());
   const zone = escapeHtml(data.zoneName);
@@ -229,6 +230,7 @@ function registrationConfirmationEmail(data: {
   const registerLink = SITE_URL
     ? `${SITE_URL.replace(/\/+$/, "")}/register`
     : "";
+  const handbookUrl = data.handbookUrl;
 
   const subject = "You are registered for ITPLC 2027";
 
@@ -267,7 +269,12 @@ function registrationConfirmationEmail(data: {
               </td></tr>
             </table>
             <p style="margin:0 0 24px;font-size:16px;line-height:1.6;">Payment is made separately, outside this website. Pay through your zone, and your zone staff will confirm it.</p>
-            ${registerLink ? `<a href="${registerLink}" style="display:inline-block;background:#3340f5;color:#ffffff;text-decoration:none;font-size:15px;font-weight:bold;padding:14px 24px;border-radius:999px;">Register another person</a>` : ""}
+            ${
+              handbookUrl
+                ? `<a href="${handbookUrl}" style="display:inline-block;background:#3340f5;color:#ffffff;text-decoration:none;font-size:15px;font-weight:bold;padding:14px 24px;border-radius:999px;margin:0 8px 8px 0;">Download your Delegate Handbook</a>`
+                : ""
+            }
+            ${registerLink ? `<a href="${registerLink}" style="display:inline-block;background:#ffffff;color:#3340f5;text-decoration:none;font-size:15px;font-weight:bold;padding:14px 24px;border-radius:999px;border:1px solid #3340f5;">Register another person</a>` : ""}
           </td></tr>
           <tr><td style="padding:20px 32px;border-top:1px solid rgba(20,23,43,0.1);">
             <p style="margin:0;font-size:12px;color:#565b78;">© ITPLC 2027. All rights reserved.</p>
@@ -433,13 +440,19 @@ Deno.serve(async (req: Request) => {
     return jsonResponse({ error: "insert_failed" }, 500);
   }
 
-  // Confirmation email (best-effort).
+  // Confirmation email (best-effort) + handbook access token.
+  const handbookToken = await issueHandbookToken(inserted.id);
   let emailSent = false;
   if (input.email) {
+    const handbookUrl =
+      handbookToken && SITE_URL
+        ? `${SITE_URL.replace(/\/+$/, "")}/about?handbookToken=${handbookToken}`
+        : "";
     const tpl = registrationConfirmationEmail({
       firstName: input.first_name,
       surname: input.surname,
       zoneName: zone.name,
+      handbookUrl,
     });
 
     emailSent = await sendBrevo(
@@ -459,8 +472,5 @@ Deno.serve(async (req: Request) => {
     }
   }
 
-  return jsonResponse(
-    { ok: true, id: inserted.id, emailSent, handbookToken: await issueHandbookToken(inserted.id) },
-    201,
-  );
+  return jsonResponse({ ok: true, id: inserted.id, emailSent, handbookToken }, 201);
 });
