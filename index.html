@@ -8,15 +8,12 @@
     <meta name="description" content="ITPLC 2027: the International Teens, Youth, Pastors and Leaders Conference. Learn about the conference and register through your zone." />
     <meta name="color-scheme" content="light dark" />
 
-    <!-- Apply the saved theme before first paint (prevents a white flash in dark mode) -->
+    <!-- Always start in light mode on every page load (prevents a dark flash before first paint) -->
     <script>
       (function () {
         try {
-          var saved = localStorage.getItem('theme')
-          var dark = saved
-            ? saved === 'dark'
-            : window.matchMedia('(prefers-color-scheme: dark)').matches
-          document.documentElement.classList.toggle('dark', dark)
+          document.documentElement.classList.remove('dark')
+          localStorage.removeItem('theme')
         } catch (e) {}
       })()
     </script>

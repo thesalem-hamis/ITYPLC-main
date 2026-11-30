@@ -377,7 +377,7 @@ export default function GalleryPage() {
                 aria-hidden
                 className="mb-4 block h-1 w-10 rounded-full bg-[#d6168f]"
               />
-              <h2 className="text-2xl font-bold sm:text-3xl">Every moment</h2>
+              <h2 className="text-2xl font-bold sm:text-3xl">Inspiring moments</h2>
             </div>
 
             <ul className="grid grid-flow-dense grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4">

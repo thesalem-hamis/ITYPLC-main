@@ -204,7 +204,6 @@
 //     </header>
 //   )
 // }
-
 import { useEffect, useState } from 'react'
 import { Link, NavLink } from 'react-router-dom'
 import { Menu, X, ArrowUpRight } from 'lucide-react'
@@ -293,7 +292,7 @@ export function PublicNavbar() {
       <div
         className={`pointer-events-auto flex w-full items-center justify-between border transition-all duration-300 ease-out motion-reduce:transition-none ${
           scrolled
-            ? 'h-[68px] max-w-[340px] rounded-full border-border bg-card/80 py-1 pl-3 pr-2 shadow-lg shadow-foreground/5 backdrop-blur-xl backdrop-saturate-150'
+            ? 'h-[76px] max-w-[390px] rounded-full border-border bg-card/80 px-5 py-1 shadow-lg shadow-foreground/5 backdrop-blur-xl backdrop-saturate-150'
             : 'h-[72px] max-w-[100%] rounded-full border-transparent bg-transparent p-0 shadow-none sm:h-[80px]'
         }`}
       >

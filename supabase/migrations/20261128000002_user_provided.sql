@@ -608,8 +608,8 @@ values
 ('WESTERN EUROPE ZONE 2', 'western-europe-zone-2', true, 'ITY-Z102'),
 ('WESTERN EUROPE ZONE 3', 'western-europe-zone-3', true, 'ITY-Z103'),
 ('WESTERN EUROPE ZONE 4', 'western-europe-zone-4', true, 'ITY-Z104'),
-('New Zone', 'new-zone', true, 'ITY-Z105'),
-('Other', 'other', true, 'ITY-Z106');
+-- ('New Zone', 'new-zone', true, 'ITY-Z105'),
+-- ('Other', 'other', true, 'ITY-Z106');
 
 -- Continue new Zone IDs from 107.
 select setval('public.zone_id_code_seq', 107, false);

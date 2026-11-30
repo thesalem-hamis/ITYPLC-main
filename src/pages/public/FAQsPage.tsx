@@ -25,9 +25,8 @@ const groups: FAQGroup[] = [
         question: 'How do I register?',
         answer: (
           <>
-            Go to the Register page and fill in the form. Choose your zone,
-            give your church or branch, and add a parent or guardian’s contact
-            details. Then submit.{' '}
+            Go to the Register page and fill in the form. Choose your zone, fill in your details, and
+            then submit.{' '}
             <Link
               to={paths.public.register}
               className="font-semibold text-primary underline-offset-4 hover:underline"
@@ -39,7 +38,7 @@ const groups: FAQGroup[] = [
       },
       {
         question: 'When does registration open and close?',
-        answer: 'Registration runs from 1st December 2026 to 6th January 2027.',
+        answer: 'Registration runs from 1st December 2026 to 31st December 2026.',
       },
       {
         question: 'What should I have ready?',
@@ -54,12 +53,12 @@ const groups: FAQGroup[] = [
       {
         question: 'Why do you need my parent or guardian’s details?',
         answer:
-          'Their email and phone number are required on every registration so the conference team can reach them.',
+          'Yes. A parent or guardian’s email address and phone number are required for every delegate under 18. During registration, delegates can also indicate whether they would like their Zonal Manager to contact their parent or guardian to assist with obtaining parental consent',
       },
       {
         question: 'Can I register more than once?',
         answer:
-          'No. Register once. If the same name is submitted twice, the entry is flagged for review.',
+          'No. If the same email address or KingsChat handle is submitted twice, the entry is flagged for review and may likely be disapproved.',
       },
       {
         question: 'I cannot find my zone. What do I do?',

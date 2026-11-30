@@ -497,7 +497,7 @@ export default function HomePage() {
 
           {/* Event date */}
           <h1 className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 text-4xl leading-[1.05] font-bold tracking-tight sm:mt-5 sm:text-6xl lg:text-7xl">
-            <span className="inline-block rounded-xl bg-primary px-3 py-1 whitespace-nowrap text-primary-foreground sm:rounded-2xl sm:px-6 sm:py-2">
+            <span className="inline-block rounded-xl bg-[#d6168f] px-3 py-1 whitespace-nowrap text-primary-foreground sm:rounded-2xl sm:px-6 sm:py-2">
               7th – 10th
             </span>
             <span>January 2027</span>

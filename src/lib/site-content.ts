@@ -46,7 +46,7 @@ export const faqs = [
   },
   {
     question: 'Why do you need my parent or guardian’s details?',
-    answer: 'Their email and phone number are required on every registration so the conference team can contact them.',
+    answer: 'Yes. A parent or guardian’s email address and phone number are required for every delegate under 18. During registration, delegates can also indicate whether they would like their Zonal Manager to contact their parent or guardian to assist with obtaining parental consent.',
   },
   {
     question: 'When and where is the conference?',

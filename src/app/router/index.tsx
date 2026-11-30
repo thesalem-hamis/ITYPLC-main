@@ -31,7 +31,8 @@ export const router = createBrowserRouter([
   {
     element: <PublicLayout />,
     children: [
-      { path: '/', element: <Navigate to="/register" replace /> },
+      // The site opens on Home
+      { path: '/', element: <Navigate to="/home" replace /> },
       { path: '/home', element: <HomePage /> },
       { path: '/about', element: <AboutPage /> },
       { path: '/gallery', element: <GalleryPage /> },

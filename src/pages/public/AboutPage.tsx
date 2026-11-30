@@ -120,7 +120,7 @@ export default function AboutPage() {
       {/* Intro */}
       <PageContainer className="py-14 sm:py-20">
         <Reveal>
-          <p className="max-w-3xl text-lg text-muted-foreground sm:text-xl">
+          <p className="max-w-3xl text-lg text-muted-foreground sm:text-xl mt-[-50px]">
             With a consciousness of the Lord’s soon return, this edition highlights the strategic place of Teenagers and
             Youth in God’s Kingdom agenda: winning souls, establishing young people from different walks of life in the
             Word and taking the Gospel to their generation.
