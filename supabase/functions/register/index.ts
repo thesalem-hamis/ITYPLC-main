@@ -221,29 +221,48 @@ function escapeHtml(value: string): string {
 function registrationConfirmationEmail(data: {
   firstName: string;
   surname: string;
+  title: string;
   zoneName: string;
   handbookUrl: string;
 }) {
+  const title = escapeHtml(data.title || "Esteemed");
   const name = escapeHtml(`${data.firstName} ${data.surname}`.trim());
-  const zone = escapeHtml(data.zoneName);
   const homeLink = SITE_URL ? `${SITE_URL.replace(/\/+$/, "")}/` : "";
   const registerLink = SITE_URL
     ? `${SITE_URL.replace(/\/+$/, "")}/register`
     : "";
   const handbookUrl = data.handbookUrl;
 
-  const subject = "You are registered for ITPLC 2027";
+  const subject = "Congratulations! Your ITPLC 2027 registration has been received";
 
   const text = [
-    `Hi ${data.firstName},`,
+    `Dear Esteemed ${data.title || "Esteemed"} ${data.firstName} ${data.surname}`.trim(),
     "",
-    "Your registration for ITPLC 2027 has been received.",
-    `Zone: ${data.zoneName}`,
+    "Congratulations! Your registration for the International Teens Pastors and Leaders Conference (ITPLC) 2027 has been successfully received!",
     "",
-    "Payment is made separately, outside this website. Pay through your zone, and your zonal manager will confirm it.",
+    "We are excited to have you join this special gathering of young leaders from across the Loveworld Nation as we come together for a remarkable time of divine instruction, impartation, fellowship and strategic empowerment for greater impact in the new ministry year.",
+    "",
+    "Under the leadership and vision of our dear Man of God, Rev. Dr. Chris Oyakhilome DSc. DSc. DD, we anticipate an extraordinary experience that will usher us into greater dimensions of grace, effectiveness and accomplishments in the work of the ministry.",
+    "",
+    "CONFERENCE DETAILS",
+    "Date: 7th – 10th January, 2027",
+    "Venue: Loveworld City, Asese.",
+    "",
+    "IMPORTANT REGISTRATION INFORMATION",
+    "Please note that payment for your conference registration will be made through your Zone. Kindly liaise with your Zonal Manager for payment details and further instructions.",
+    "",
+    "We encourage you to begin preparing your heart through prayer and high expectations for all that the Spirit of God has in store for us.",
+    "",
+    "Get ready for a glorious time of refreshing, impartation and divine direction as we receive extraordinary strategies to advance the work of the Teens & Youth Ministry and impact more lives with the Gospel!",
+    "",
+    "ITPLC 10th Edition– Equipping Teenagers and Youth for the End-Time Harvest!",
+    "",
+    "We look forward to welcoming you to Loveworld City, Asese, for an unforgettable conference experience.",
+    "",
+    "With love and anticipation,",
+    "ITPLC 2027 Organising Team",
     "",
     homeLink ? `Website: ${homeLink}` : "",
-    "The International Teens, Youth, Pastors and Leaders Conference",
   ]
     .filter(Boolean)
     .join("\n");
@@ -259,16 +278,36 @@ function registrationConfirmationEmail(data: {
             <p style="margin:6px 0 0;color:rgba(255,255,255,0.85);font-size:13px;">International Teens, Youth, Pastors and Leaders Conference</p>
           </td></tr>
           <tr><td style="padding:32px;">
-            <h1 style="margin:0 0 16px;font-size:24px;">You are registered</h1>
-            <p style="margin:0 0 16px;font-size:16px;line-height:1.6;">Hi ${name},</p>
-            <p style="margin:0 0 16px;font-size:16px;line-height:1.6;">Your registration for <strong>ITPLC 2027</strong> has been received.</p>
+            <p style="margin:0 0 16px;font-size:16px;line-height:1.6;">Dear Esteemed ${title} ${name},</p>
+
+            <p style="margin:0 0 16px;font-size:16px;line-height:1.6;"><strong>Congratulations! Your registration for the International Teens Pastors and Leaders Conference (ITPLC) 2027 has been successfully received!</strong></p>
+
+            <p style="margin:0 0 16px;font-size:16px;line-height:1.6;">We are excited to have you join this special gathering of young leaders from across the Loveworld Nation as we come together for a remarkable time of divine instruction, impartation, fellowship and strategic empowerment for greater impact in the new ministry year.</p>
+
+            <p style="margin:0 0 16px;font-size:16px;line-height:1.6;">Under the leadership and vision of our dear Man of God, <strong>Rev. Dr. Chris Oyakhilome DSc. DSc. DD</strong>, we anticipate an extraordinary experience that will usher us into greater dimensions of grace, effectiveness and accomplishments in the work of the ministry.</p>
+
             <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 20px;">
-              <tr><td style="padding:14px 16px;background:#f1f3f9;border-radius:12px;">
-                <p style="margin:0;font-size:13px;color:#565b78;text-transform:uppercase;letter-spacing:0.06em;">Your zone</p>
-                <p style="margin:4px 0 0;font-size:18px;font-weight:bold;">${zone}</p>
+              <tr><td style="padding:16px 18px;background:#f1f3f9;border-radius:12px;">
+                <p style="margin:0 0 8px;font-size:13px;color:#565b78;text-transform:uppercase;letter-spacing:0.06em;font-weight:bold;">Conference Details</p>
+                <p style="margin:0 0 4px;font-size:15px;line-height:1.5;"><strong>Date:</strong> 7th – 10th January, 2027</p>
+                <p style="margin:0;font-size:15px;line-height:1.5;"><strong>Venue:</strong> Loveworld City, Asese.</p>
               </td></tr>
             </table>
-            <p style="margin:0 0 24px;font-size:16px;line-height:1.6;">Payment is made separately, outside this website. Pay through your zone, and your zone staff will confirm it.</p>
+
+            <p style="margin:0 0 8px;font-size:13px;color:#565b78;text-transform:uppercase;letter-spacing:0.06em;font-weight:bold;">Important Registration Information</p>
+            <p style="margin:0 0 16px;font-size:16px;line-height:1.6;">Please note that payment for your conference registration will be made through your Zone. Kindly liaise with your Zonal Manager for payment details and further instructions.</p>
+
+            <p style="margin:0 0 16px;font-size:16px;line-height:1.6;">We encourage you to begin preparing your heart through prayer and high expectations for all that the Spirit of God has in store for us.</p>
+
+            <p style="margin:0 0 16px;font-size:16px;line-height:1.6;">Get ready for a glorious time of refreshing, impartation and divine direction as we receive extraordinary strategies to advance the work of the Teens &amp; Youth Ministry and impact more lives with the Gospel!</p>
+
+            <p style="margin:0 0 16px;font-size:16px;line-height:1.6;"><strong>ITPLC 10th Edition– Equipping Teenagers and Youth for the End-Time Harvest!</strong></p>
+
+            <p style="margin:0 0 24px;font-size:16px;line-height:1.6;">We look forward to welcoming you to Loveworld City, Asese, for an unforgettable conference experience.</p>
+
+            <p style="margin:0 0 4px;font-size:16px;line-height:1.6;">With love and anticipation,</p>
+            <p style="margin:0 0 24px;font-size:16px;line-height:1.6;"><strong>ITPLC 2027 Organising Team</strong></p>
+
             ${
               handbookUrl
                 ? `<a href="${handbookUrl}" style="display:inline-block;background:#3340f5;color:#ffffff;text-decoration:none;font-size:15px;font-weight:bold;padding:14px 24px;border-radius:999px;margin:0 8px 8px 0;">Download your Delegate Handbook</a>`
@@ -462,6 +501,7 @@ Deno.serve(async (req: Request) => {
     const tpl = registrationConfirmationEmail({
       firstName: input.first_name,
       surname: input.surname,
+      title: input.title,
       zoneName: zone.name,
       handbookUrl,
     });

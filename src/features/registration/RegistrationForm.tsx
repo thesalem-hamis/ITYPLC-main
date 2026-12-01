@@ -110,12 +110,12 @@ export function RegistrationForm() {
           tabIndex={-1}
           className="mt-6 text-center text-2xl font-bold tracking-tight focus:outline-none sm:text-3xl"
         >
-          You are registered for ITPLC 2027
+          Thank you for registering for ITPLC 2027!
         </h2>
 
         <p className="mx-auto mt-3 max-w-lg text-center leading-7 text-muted-foreground">
-          Your registration has been received. Payment is made outside this
-          website: pay through your zone, and zonal manager will confirm it.
+          Get ready for an extraordinary time of divine instruction, impartation
+          and increased capacity for greater impact.
         </p>
 
         <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">

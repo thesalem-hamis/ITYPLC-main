@@ -2,7 +2,7 @@
 begin;
 
 -- ============================================================
--- ITYPLC 2027 — CONSOLIDATED DATABASE SCHEMA
+-- ITPLC 2027 — CONSOLIDATED DATABASE SCHEMA
 -- Fresh Supabase installation
 -- Migrations consolidated: 0001–0012
 -- PostgreSQL / Supabase
@@ -50,7 +50,7 @@ create table public.zones (
 );
 
 comment on table public.zones is
-  'Official ITYPLC conference zones. Official names must be preserved.';
+  'Official ITPLC conference zones. Official names must be preserved.';
 
 comment on column public.zones.zone_id_code is
   'Permanent human-readable Zone ID, e.g. ITY-Z001.';
@@ -1717,7 +1717,7 @@ begin
     raise exception 'Expected 16 tables, found %', table_count;
   end if;
 
-  raise notice 'ITYPLC schema installed successfully.';
+  raise notice 'ITPLC schema installed successfully.';
   raise notice 'Tables created: %', table_count;
   raise notice 'Official zones seeded: %', zone_count;
 end;
@@ -1726,5 +1726,5 @@ $$;
 commit;
 
 -- ============================================================
--- END OF CONSOLIDATED ITYPLC 2027 SCHEMA
+-- END OF CONSOLIDATED ITPLC 2027 SCHEMA
 -- ============================================================
