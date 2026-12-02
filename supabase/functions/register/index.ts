@@ -243,7 +243,9 @@ function registrationConfirmationEmail(data: {
   const title = escapeHtml(data.title || "Esteemed");
   const name = escapeHtml(`${data.firstName} ${data.surname}`.trim());
   const homeLink = SITE_URL ? `${SITE_URL.replace(/\/+$/, "")}/` : "";
-  const logoUrl = SITE_URL ? `${SITE_URL.replace(/\/+$/, "")}/logo.png` : "";
+  const logoUrl = SITE_URL
+    ? `${SITE_URL.replace(/\/+$/, "")}/assets/test.png`
+    : "";
   const registerLink = SITE_URL
     ? `${SITE_URL.replace(/\/+$/, "")}/register`
     : "";
