@@ -12,7 +12,18 @@ export async function requestHandbookUrl(token: string): Promise<string> {
   const { data, error } = await supabase.functions.invoke('handbook-download', {
     body: { token },
   })
-  if (error) throw error
+  if (error) {
+    const context = (error as { context?: Response }).context
+    if (context && typeof context.json === 'function') {
+      try {
+        const payload = (await context.json()) as { error?: string }
+        if (payload?.error) throw new Error(payload.error)
+      } catch (err) {
+        if (err instanceof Error && err.message) throw err
+      }
+    }
+    throw new Error('Could not prepare the handbook download.')
+  }
   const url = (data as { url?: string } | null)?.url
   if (!url) throw new Error('Could not prepare the handbook download.')
   return url

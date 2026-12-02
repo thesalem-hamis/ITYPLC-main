@@ -38,16 +38,24 @@ function toRegistrationPayload(values: RegistrationFormValues) {
 
 export class RegistrationSubmitError extends Error {
   readonly kind: 'not-configured' | 'rejected' | 'network' | 'unknown'
+  readonly serverMessage?: string
 
-  constructor(kind: RegistrationSubmitError['kind']) {
-    super(kind)
+  constructor(kind: RegistrationSubmitError['kind'], serverMessage?: string) {
+    super(serverMessage ?? kind)
     this.kind = kind
+    this.serverMessage = serverMessage
   }
+}
+
+export interface RegistrationResult {
+  handbookToken: string | null
+  emailSent: boolean
+  emailError?: string
 }
 
 export async function submitRegistration(
   values: RegistrationFormValues,
-): Promise<string | null> {
+): Promise<RegistrationResult> {
   if (!isSupabaseConfigured) {
     throw new RegistrationSubmitError('not-configured')
   }
@@ -57,25 +65,46 @@ export async function submitRegistration(
   })
 
   if (!error) {
-    return (data as { handbookToken?: string | null } | null)?.handbookToken ?? null
+    const payload = data as
+      | { handbookToken?: string | null; emailSent?: boolean; emailError?: string }
+      | null
+    return {
+      handbookToken: payload?.handbookToken ?? null,
+      emailSent: Boolean(payload?.emailSent),
+      emailError: payload?.emailError,
+    }
   }
 
   // supabase-js surfaces the HTTP status on the error's response context.
-  const status =
-    (error as { context?: { status?: number } }).context?.status ??
-    (error as { status?: number }).status
+  const context = (error as { context?: Response }).context
+  const status = context?.status ?? (error as { status?: number }).status
+
+  // Try to surface the server's own message (e.g. duplicate email / handle).
+  let serverMessage: string | undefined
+  if (context && typeof context.json === 'function') {
+    try {
+      const payload = (await context.json()) as { message?: string }
+      serverMessage = payload?.message
+    } catch {
+      // ignore body parse failures
+    }
+  }
 
   if (status === 422 || status === 413) {
-    throw new RegistrationSubmitError('rejected')
+    throw new RegistrationSubmitError('rejected', serverMessage)
   }
   if (!status) {
     // No status means the request never reached the server (network failure).
     throw new RegistrationSubmitError('network')
   }
-  throw new RegistrationSubmitError('unknown')
+  throw new RegistrationSubmitError('unknown', serverMessage)
 }
 
 export function submitErrorMessage(error: unknown): string {
+  if (error instanceof RegistrationSubmitError && error.serverMessage) {
+    return error.serverMessage
+  }
+
   const kind =
     error instanceof RegistrationSubmitError ? error.kind : 'unknown'
 

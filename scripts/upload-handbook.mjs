@@ -26,11 +26,11 @@ const supabase = createClient(url, serviceKey, {
 
 const { error } = await supabase.storage
   .from('publications')
-  .upload('handbook.pdf', bytes, { contentType: 'application/pdf', upsert: true })
+  .upload('ITPLC_2027_Delegate_Handbook.pdf', bytes, { contentType: 'application/pdf', upsert: true })
 
 if (error) {
   console.error('Upload failed:', error.message)
   process.exit(1)
 }
 
-console.log('Handbook uploaded to publications/handbook.pdf')
+console.log('Handbook uploaded to publications/ITPLC_2027_Delegate_Handbook.pdf')

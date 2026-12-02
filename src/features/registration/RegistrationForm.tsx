@@ -2,7 +2,7 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation } from '@tanstack/react-query'
 import { ArrowUpRight, CheckCircle2, Loader2 } from 'lucide-react'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Controller, useForm } from 'react-hook-form'
 import PhoneInput from 'react-phone-number-input'
 import 'react-phone-number-input/style.css'
@@ -12,13 +12,36 @@ import { FormField } from '@/components/forms/FormField'
 import { Input, Select } from '@/components/forms/controls'
 import { ButtonLink } from '@/components/shared/ButtonLink'
 import { GlassCard } from '@/components/shared/GlassCard'
+import { requestHandbookUrl } from '@/features/publications/api'
 import { consentStatement } from '@/lib/site-content'
 import { AGE_RANGES, DESIGNATIONS, TITLES } from '@/types/domain'
 
-import { submitErrorMessage, submitRegistration } from './api'
-import { setHandbookToken } from './handbookAccess'
+import { submitErrorMessage, submitRegistration, type RegistrationResult } from './api'
+import { getHandbookToken, setHandbookToken } from './handbookAccess'
 import { registrationSchema, type RegistrationFormValues } from './schema'
 import { useZones } from './useZones'
+
+async function downloadHandbook(token: string) {
+  const url = await requestHandbookUrl(token)
+  // The signed URL is cross-origin, so the `download` attribute is ignored.
+  // Fetch it as a blob to force a real file download.
+  try {
+    const response = await fetch(url)
+    if (!response.ok) throw new Error('The handbook could not be downloaded.')
+    const blob = await response.blob()
+    const objectUrl = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = objectUrl
+    link.download = 'ITPLC_2027_Delegate_Handbook.pdf'
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    URL.revokeObjectURL(objectUrl)
+  } catch {
+    // CORS or network failure: fall back to opening the PDF in a new tab.
+    window.open(url, '_blank', 'noopener,noreferrer')
+  }
+}
 
 const emptyValues: RegistrationFormValues = {
   firstName: '',
@@ -75,14 +98,53 @@ export function RegistrationForm() {
   const mutation = useMutation({
     mutationFn: async (values: RegistrationFormValues) => {
       // Honeypot filled: behave as if it worked, but save nothing.
-      if (values.website) return
-      const token = await submitRegistration(values)
+      if (values.website) return null
+      const result = await submitRegistration(values)
       // Store the handbook access token so the delegate can download the
       // handbook immediately without registering again.
-      if (token) setHandbookToken(token)
+      if (result.handbookToken) setHandbookToken(result.handbookToken)
+      return result
     },
-    onSuccess: () => reset(emptyValues),
+    onSuccess: async (result) => {
+      reset(emptyValues)
+      setRegistrationEmail(result)
+      // Auto-download the handbook as soon as registration succeeds.
+      if (result?.handbookToken) {
+        try {
+          await downloadHandbook(result.handbookToken)
+        } catch {
+          // Auto-download can be blocked by the browser; the success screen
+          // still offers a manual download button.
+        }
+      }
+    },
   })
+
+  const [registrationEmail, setRegistrationEmail] = useState<RegistrationResult | null>(null)
+  const [handbookStarting, setHandbookStarting] = useState(false)
+  const [handbookMessage, setHandbookMessage] = useState<string | null>(null)
+
+  const handleDownload = async () => {
+    const token = getHandbookToken()
+    if (!token) {
+      setHandbookMessage('Please complete your registration to download the handbook.')
+      return
+    }
+    setHandbookStarting(true)
+    setHandbookMessage(null)
+    try {
+      await downloadHandbook(token)
+      setHandbookMessage('Your handbook download has started.')
+    } catch (err) {
+      setHandbookMessage(
+        err instanceof Error && err.message
+          ? err.message
+          : 'The handbook could not be downloaded. Please try again.',
+      )
+    } finally {
+      setHandbookStarting(false)
+    }
+  }
 
   useEffect(() => {
     if (!showGuardianFields) {
@@ -117,6 +179,34 @@ export function RegistrationForm() {
           Get ready for an extraordinary time of divine instruction, impartation
           and increased capacity for greater impact.
         </p>
+
+        <div className="mt-6 flex justify-center">
+          <button
+            type="button"
+            onClick={handleDownload}
+            disabled={handbookStarting}
+            className="inline-flex items-center justify-center gap-2 rounded-full bg-primary px-6 py-3 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {handbookStarting && <Loader2 size={16} className="animate-spin" aria-hidden />}
+            {handbookStarting ? 'Preparing…' : 'Download the delegate handbook'}
+          </button>
+        </div>
+
+        {handbookMessage && (
+          <p role="status" className="mt-3 text-center text-sm text-muted-foreground">
+            {handbookMessage}
+          </p>
+        )}
+
+        {registrationEmail && !registrationEmail.emailSent && (
+          <p
+            role="alert"
+            className="mt-3 rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-center text-sm font-medium text-destructive"
+          >
+            Your registration is saved, but the confirmation email could not be sent.
+            {registrationEmail.emailError ? ` (${registrationEmail.emailError})` : ''}
+          </p>
+        )}
 
         <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
           <ButtonLink to={paths.public.home}>Back to home</ButtonLink>

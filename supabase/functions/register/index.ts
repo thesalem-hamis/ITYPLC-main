@@ -228,6 +228,7 @@ function registrationConfirmationEmail(data: {
   const title = escapeHtml(data.title || "Esteemed");
   const name = escapeHtml(`${data.firstName} ${data.surname}`.trim());
   const homeLink = SITE_URL ? `${SITE_URL.replace(/\/+$/, "")}/` : "";
+  const logoUrl = SITE_URL ? `${SITE_URL.replace(/\/+$/, "")}/logo.png` : "";
   const registerLink = SITE_URL
     ? `${SITE_URL.replace(/\/+$/, "")}/register`
     : "";
@@ -274,6 +275,11 @@ function registrationConfirmationEmail(data: {
       <tr><td align="center">
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:16px;overflow:hidden;border:1px solid rgba(20,23,43,0.1);">
           <tr><td style="background:#3340f5;padding:28px 32px;">
+            ${
+              logoUrl
+                ? `<img src="${logoUrl}" alt="ITPLC 2027" width="48" height="48" style="display:block;margin:0 0 12px;border-radius:10px;background:#ffffff;padding:4px;" />`
+                : ""
+            }
             <p style="margin:0;color:#ffffff;font-size:20px;font-weight:bold;letter-spacing:-0.02em;">ITPLC 2027</p>
             <p style="margin:6px 0 0;color:rgba(255,255,255,0.85);font-size:13px;">International Teens, Youth, Pastors and Leaders Conference</p>
           </td></tr>
@@ -478,6 +484,16 @@ Deno.serve(async (req: Request) => {
       insertError?.message,
     );
     const code = insertError?.code;
+    if (code === "23505") {
+      return jsonResponse(
+        {
+          error: "duplicate",
+          message:
+            "A registration with this email address or KingsChat handle already exists.",
+        },
+        422,
+      );
+    }
     if (
       code === "23503" || code === "23514" || code === "23502" || code === "22P02"
     ) {

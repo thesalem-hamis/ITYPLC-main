@@ -18,7 +18,7 @@ const CORS_HEADERS: Record<string, string> = {
 };
 
 const BUCKET = "publications";
-const OBJECT_PATH = "handbook.pdf";
+const OBJECT_PATH = "ITPLC_2027_Delegate_Handbook.pdf";
 const MAX_BODY_BYTES = 4_000;
 
 function json(body: unknown, status = 200): Response {
