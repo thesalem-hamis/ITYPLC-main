@@ -1,3 +1,4 @@
+// import { useEffect, useRef, useState } from 'react'
 // import type { ReactNode } from 'react'
 // import { Link } from 'react-router-dom'
 // import { ArrowUpRight } from 'lucide-react'
@@ -7,6 +8,7 @@
 // import { Reveal } from '@/components/shared/Reveal'
 // import { HandbookDownload } from '@/features/registration/HandbookDownload'
 // import { paths } from '@/app/router/paths'
+// import aboutVideo from '@/assets/aboutvideo.mp4'
 
 // /* Handbook colour cycle: blue → pink → yellow */
 // const BLUE = '#2a45e6'
@@ -108,6 +110,96 @@
 //   )
 // }
 
+// /**
+//  * Lazy, looping video.
+//  * - Nothing downloads until the player is near the screen.
+//  * - It tries to play WITH sound when it scrolls into view.
+//  * - Browsers often block autoplay with sound until the visitor has interacted
+//  *   with the page. If that happens it falls back to muted autoplay, and the
+//  *   visitor can unmute with the player controls.
+//  * - It pauses when scrolled away and resumes when it comes back.
+//  */
+// function LazyVideo({ src }: { src: string }) {
+//   const wrapperRef = useRef<HTMLDivElement>(null)
+//   const videoRef = useRef<HTMLVideoElement>(null)
+//   const [inView, setInView] = useState(false)
+
+//   function tryPlay() {
+//     const video = videoRef.current
+//     if (!video) return
+
+//     video.muted = false
+//     video.play().catch(() => {
+//       // Sound was blocked by the browser, so fall back to muted autoplay
+//       video.muted = true
+//       video.play().catch(() => {})
+//     })
+//   }
+
+//   useEffect(() => {
+//     const el = wrapperRef.current
+//     if (!el) return
+
+//     const observer = new IntersectionObserver(
+//       ([entry]) => {
+//         if (entry.isIntersecting) {
+//           setInView(true)
+//           tryPlay()
+//         } else {
+//           videoRef.current?.pause()
+//         }
+//       },
+//       { rootMargin: '300px 0px', threshold: 0.35 },
+//     )
+
+//     observer.observe(el)
+//     return () => observer.disconnect()
+//   }, [])
+
+//   // First time the video element exists, start it
+//   useEffect(() => {
+//     if (inView) tryPlay()
+//   }, [inView])
+
+//   return (
+//     <div ref={wrapperRef} className="aspect-video w-full bg-black">
+//       {inView ? (
+//         <video
+//           ref={videoRef}
+//           src={src}
+//           controls
+//           loop
+//           autoPlay
+//           playsInline
+//           preload="auto"
+//           className="size-full object-cover"
+//         >
+//           Your browser does not support the video tag.
+//         </video>
+//       ) : null}
+//     </div>
+//   )
+// }
+
+// /* Plain glass card for the video */
+// function GlassVideoCard({ children, caption }: { children: ReactNode; caption: string }) {
+//   return (
+//     <div className="relative mx-auto w-full max-w-xl">
+//       <div className="relative overflow-hidden rounded-3xl border border-border bg-card/60 p-3 shadow-xl shadow-foreground/10 backdrop-blur-xl sm:p-4">
+//         <div aria-hidden className="mb-3 flex h-1.5 w-14 overflow-hidden rounded-full">
+//           <span className="flex-1" style={{ backgroundColor: BLUE }} />
+//           <span className="flex-1" style={{ backgroundColor: PINK }} />
+//           <span className="flex-1" style={{ backgroundColor: YELLOW }} />
+//         </div>
+
+//         <div className="overflow-hidden rounded-2xl border border-border">{children}</div>
+
+//         <p className="mt-3 px-1 text-center text-sm text-muted-foreground">{caption}</p>
+//       </div>
+//     </div>
+//   )
+// }
+
 // export default function AboutPage() {
 //   return (
 //     <>
@@ -149,6 +241,15 @@
 //           </Reveal>
 //         </PageContainer>
 //       </section>
+
+//       {/* About video: small, centered, in a glass card, just before "What to expect" */}
+//       <PageContainer className="pt-14 sm:pt-20">
+//         <Reveal>
+//           <GlassVideoCard caption="Watch: a glimpse of what awaits you at ITPLC 2027.">
+//             <LazyVideo src={aboutVideo} />
+//           </GlassVideoCard>
+//         </Reveal>
+//       </PageContainer>
 
 //       {/* What to expect */}
 //       <PageContainer className="py-14 sm:py-20">
@@ -328,6 +429,7 @@
 //   )
 // }
 
+
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
@@ -379,6 +481,37 @@ const categories = [
   'TeeVo Club Presidents and Leaders/Executives',
   'Royalties Fellowship Leaders',
   'Cell Leaders',
+]
+
+const feeCategories = [
+  {
+    title: 'Zonal Managers',
+    roles: [] as string[],
+    fee: 25,
+    bg: BLUE,
+    fg: '#ffffff',
+  },
+  {
+    title: 'Teens/Youth Church Pastors & Coordinators',
+    roles: [] as string[],
+    fee: 20,
+    bg: PINK,
+    fg: '#ffffff',
+  },
+  {
+    title: 'Club & Cell Leaders',
+    roles: ['TeeVo Club Presidents', 'Royalties Fellowship Leaders', 'Cell Leaders'],
+    fee: 10,
+    bg: YELLOW,
+    fg: NAVY,
+  },
+  {
+    title: 'Nominated Delegates',
+    roles: [] as string[],
+    fee: 5,
+    bg: NAVY,
+    fg: '#ffffff',
+  },
 ]
 
 const milestones = [
@@ -670,16 +803,80 @@ export default function AboutPage() {
         </PageContainer>
       </section>
 
+      {/* Registration fee */}
+      <PageContainer className="py-14 sm:py-20">
+        <SectionHeading>Registration categories for ITPLC January 2027</SectionHeading>
+
+        <ul className="mt-10 grid gap-5 md:grid-cols-2">
+          {feeCategories.map((item, index) => (
+            <Reveal as="li" key={item.title} delay={index * 120}>
+              <div className="relative flex min-h-44 overflow-hidden rounded-2xl border border-border bg-card shadow-md shadow-foreground/5">
+                {/* Stub: the fee */}
+                <div
+                  className="flex w-28 shrink-0 flex-col items-center justify-center px-2 text-center sm:w-36"
+                  style={{ backgroundColor: item.bg, color: item.fg }}
+                >
+                  <span className="font-display text-6xl leading-none font-extrabold tracking-tight sm:text-7xl">
+                    {item.fee}
+                  </span>
+                  <span className="mt-2 text-xs font-bold tracking-widest uppercase">Espees</span>
+                </div>
+
+                {/* Perforation + notches */}
+                <div aria-hidden className="w-0 border-l-2 border-dashed border-border" />
+                <span
+                  aria-hidden
+                  className="absolute -top-3 left-28 size-6 -translate-x-1/2 rounded-full border border-border bg-background sm:left-36"
+                />
+                <span
+                  aria-hidden
+                  className="absolute -bottom-3 left-28 size-6 -translate-x-1/2 rounded-full border border-border bg-background sm:left-36"
+                />
+
+                {/* Ticket body */}
+                <div className="flex flex-1 flex-col justify-between gap-4 p-5 sm:p-6">
+                  <div>
+                    <p className="text-xs font-bold tracking-widest text-muted-foreground uppercase">ITPLC 2027</p>
+                    <h3 className="mt-2 text-lg leading-snug font-extrabold text-primary uppercase">{item.title}</h3>
+                    {item.roles.length > 0 ? (
+                      <ul className="mt-2 space-y-0.5 text-sm font-semibold text-muted-foreground">
+                        {item.roles.map((role) => (
+                          <li key={role}>• {role}</li>
+                        ))}
+                      </ul>
+                    ) : null}
+                  </div>
+
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-xs font-bold tracking-widest text-muted-foreground uppercase">
+                      Registration Fee
+                    </span>
+                    <span aria-hidden className="flex h-1.5 w-12 overflow-hidden rounded-full">
+                      <span className="flex-1" style={{ backgroundColor: BLUE }} />
+                      <span className="flex-1" style={{ backgroundColor: PINK }} />
+                      <span className="flex-1" style={{ backgroundColor: YELLOW }} />
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </Reveal>
+          ))}
+        </ul>
+      </PageContainer>
+
       {/* Journey */}
       <PageContainer className="grid gap-10 py-14 sm:py-20 lg:grid-cols-[1fr_1.4fr] lg:gap-16">
         <div>
           <SectionHeading>The journey so far</SectionHeading>
           <Reveal delay={100}>
-            <p className="mt-4 font-display text-lg font-bold">From the Inaugural Gathering to a Landmark 10th Edition</p>
+            <p className="mt-4 font-display text-lg font-bold">
+              From the Inaugural Gathering to a Landmark 10th Edition
+            </p>
             <div className="mt-5 space-y-4 text-muted-foreground">
               <p>
-                Since its inaugural edition in 2018, the International Teens Pastors &amp; Leaders Conference with Pastor
-                Chris has provided a platform for spiritual impartation, leadership development and ministry training.
+                Since its inaugural edition in 2018, the International Teens Pastors &amp; Leaders Conference with
+                Pastor Chris has provided a platform for spiritual impartation, leadership development and ministry
+                training.
               </p>
               <p>
                 Through the years, the conference has advanced in step with the ministry’s direction and agenda,
@@ -706,7 +903,10 @@ export default function AboutPage() {
               <p className="mt-2 text-muted-foreground">{item.body}</p>
               <p
                 className="mt-3 inline-block rounded-full px-4 py-1.5 text-sm font-bold"
-                style={{ backgroundColor: cycle[index % cycle.length].bg, color: cycle[index % cycle.length].fg }}
+                style={{
+                  backgroundColor: cycle[index % cycle.length].bg,
+                  color: cycle[index % cycle.length].fg,
+                }}
               >
                 {item.stat}
               </p>

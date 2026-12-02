@@ -15,6 +15,13 @@ type FAQGroup = {
   items: { question: string; answer: ReactNode }[]
 }
 
+const feeCategories = [
+  { label: 'Zonal Managers', fee: 25 },
+  { label: 'Teens/Youth Church Pastors & Coordinators', fee: 20 },
+  { label: 'TeeVo Club Presidents/Royalties Fellowship Leaders/Cell Leaders', fee: 10 },
+  { label: 'Nominated Delegates', fee: 5 },
+]
+
 const groups: FAQGroup[] = [
   {
     title: 'Registration',
@@ -73,6 +80,31 @@ const groups: FAQGroup[] = [
     chevron: 'group-open:text-[#d6168f]',
     items: [
       {
+        question: 'How much is the registration fee for ITPLC?',
+        answer: (
+          <>
+            <span className="block font-semibold text-foreground">
+              Registration categories for ITPLC January 2027
+            </span>
+            <ul className="mt-3 space-y-2">
+              {feeCategories.map((item) => (
+                <li key={item.label} className="flex items-baseline justify-between gap-4">
+                  <span className="uppercase">{item.label}</span>
+                  <span className="shrink-0 font-bold whitespace-nowrap text-foreground">
+                    {item.fee} Espees
+                  </span>
+                </li>
+              ))}
+            </ul>
+            <span className="mt-4 block">
+              Any of these payment categories only covers registration fees and does not include
+              payment for T-shirts. Payment for T-shirts is made separately through your Church
+              Pastor/Coordinator and Zonal Manager.
+            </span>
+          </>
+        ),
+      },
+      {
         question: 'Do I pay on this website?',
         answer:
           'No. Payment happens outside of this website through your Zone/Ministry Center.',
@@ -128,9 +160,9 @@ export default function FAQsPage() {
                         className={`size-5 shrink-0 text-muted-foreground transition-transform duration-300 group-open:rotate-180 ${group.chevron}`}
                       />
                     </summary>
-                    <p className="pr-9 pb-5 text-muted-foreground">
+                    <div className="pr-9 pb-5 text-muted-foreground">
                       {item.answer}
-                    </p>
+                    </div>
                   </details>
                 ))}
               </div>
