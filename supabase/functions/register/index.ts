@@ -300,8 +300,7 @@ function registrationConfirmationEmail(data: {
                     : ""
                 }
                 <td valign="middle">
-                  <p style="margin:0;color:#ffffff;font-size:20px;font-weight:bold;letter-spacing:-0.02em;">ITPLC 2027</p>
-                  <p style="margin:6px 0 0;color:rgba(255,255,255,0.85);font-size:13px;">International Teens, Youth, Pastors and Leaders Conference</p>
+                  <p style="margin:0;color:#ffffff;font-size:26px;line-height:1.2;font-weight:bold;letter-spacing:-0.02em;">ITPLC 2027</p>
                 </td>
               </tr>
             </table>
