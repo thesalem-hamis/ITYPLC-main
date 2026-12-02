@@ -24,6 +24,7 @@ import ZoneLoginPage from '@/pages/zone/ZoneLoginPage'
 import ZoneParticipantsPage from '@/pages/zone/ZoneParticipantsPage'
 import ZonePaymentsPage from '@/pages/zone/ZonePaymentsPage'
 import GalleryPage from '@/pages/public/GalleryPage'
+import ZoneAddDelegatePage from '@/pages/zone/ZoneAddDelegatePage'
 
 // Private areas sit behind RequireRole (a UX guard; Row Level Security is the
 // real enforcement).
@@ -52,7 +53,7 @@ export const router = createBrowserRouter([
     ),
     children: [
       { index: true, element: <AdminDashboardPage /> },
-      { path: 'participants', element: <ParticipantsPage /> },
+      { path: 'delegates', element: <ParticipantsPage /> },
       { path: 'books', element: <BooksPage /> },
       { path: 'zones', element: <ZonesPage /> },
       { path: 'payments', element: <PaymentsPage /> },
@@ -69,7 +70,8 @@ export const router = createBrowserRouter([
     ),
     children: [
       { index: true, element: <ZoneDashboardPage /> },
-      { path: 'participants', element: <ZoneParticipantsPage /> },
+      { path: 'delegates', element: <ZoneParticipantsPage /> },
+      { path: 'add-delegate', element: <ZoneAddDelegatePage /> },
       { path: 'books', element: <ZoneBooksPage /> },
       { path: 'bulk-upload', element: <ZoneBulkUploadPage /> },
       { path: 'payments', element: <ZonePaymentsPage /> },

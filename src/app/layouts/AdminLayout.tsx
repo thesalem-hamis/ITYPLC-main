@@ -2,10 +2,11 @@ import { Outlet } from 'react-router-dom'
 import { NavItem } from '@/components/shared/NavItems'
 import { UserMenu } from '@/components/shared/UserMenu'
 import { paths } from '@/app/router/paths'
+import { useRegistrationRealtime } from '@/features/dashboard/useRegistrationRealtime'
 
 const navItems = [
   { to: paths.admin.root, label: 'Dashboard', end: true },
-  { to: paths.admin.participants, label: 'Participants' },
+  { to: paths.admin.delegates, label: 'Delegates' },
   { to: paths.admin.books, label: 'Books & Publications' },
   { to: paths.admin.zones, label: 'Zones' },
   { to: paths.admin.payments, label: 'Payments' },
@@ -14,6 +15,8 @@ const navItems = [
 ]
 
 export function AdminLayout() {
+  useRegistrationRealtime()
+
   return (
     <div className="flex min-h-svh flex-col md:flex-row">
       <aside className="flex flex-col border-b bg-muted/40 p-4 md:w-60 md:border-r md:border-b-0">

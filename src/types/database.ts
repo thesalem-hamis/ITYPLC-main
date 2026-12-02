@@ -380,7 +380,7 @@ export type Database = {
       app_role: 'hq_admin' | 'zone_admin'
       registration_status: 'registered' | 'cancelled' | 'pending'
       payment_status: 'unpaid' | 'paid' | 'refunded'
-      registration_source: 'public' | 'zone_bulk_upload'
+      registration_source: 'public' | 'zone_ui' | 'zone_bulk_upload'
     }
     CompositeTypes: { [_ in never]: never }
   }

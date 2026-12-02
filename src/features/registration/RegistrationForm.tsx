@@ -23,24 +23,9 @@ import { useZones } from './useZones'
 
 async function downloadHandbook(token: string) {
   const url = await requestHandbookUrl(token)
-  // The signed URL is cross-origin, so the `download` attribute is ignored.
-  // Fetch it as a blob to force a real file download.
-  try {
-    const response = await fetch(url)
-    if (!response.ok) throw new Error('The handbook could not be downloaded.')
-    const blob = await response.blob()
-    const objectUrl = URL.createObjectURL(blob)
-    const link = document.createElement('a')
-    link.href = objectUrl
-    link.download = 'ITPLC_2027_Delegate_Handbook.pdf'
-    document.body.appendChild(link)
-    link.click()
-    link.remove()
-    URL.revokeObjectURL(objectUrl)
-  } catch {
-    // CORS or network failure: fall back to opening the PDF in a new tab.
-    window.open(url, '_blank', 'noopener,noreferrer')
-  }
+  // The signed URL is returned with Content-Disposition: attachment, so
+  // navigating directly starts the download without a CORS-dependent fetch.
+  window.location.assign(url)
 }
 
 const emptyValues: RegistrationFormValues = {
@@ -108,14 +93,18 @@ export function RegistrationForm() {
     onSuccess: async (result) => {
       reset(emptyValues)
       setRegistrationEmail(result)
-      // Auto-download the handbook as soon as registration succeeds.
-      if (result?.handbookToken) {
-        try {
-          await downloadHandbook(result.handbookToken)
-        } catch {
-          // Auto-download can be blocked by the browser; the success screen
-          // still offers a manual download button.
-        }
+      if (!result) return
+      if (!result.handbookToken) {
+        setHandbookMessage('Your registration succeeded, but the automatic handbook download is unavailable. You can try the download button below.')
+        return
+      }
+
+      setHandbookMessage('Preparing your delegate handbook download…')
+      try {
+        await downloadHandbook(result.handbookToken)
+        setHandbookMessage('Your delegate handbook download has started.')
+      } catch (error) {
+        setHandbookMessage(error instanceof Error ? error.message : 'The handbook could not be downloaded. Please try the button below.')
       }
     },
   })
@@ -125,9 +114,9 @@ export function RegistrationForm() {
   const [handbookMessage, setHandbookMessage] = useState<string | null>(null)
 
   const handleDownload = async () => {
-    const token = getHandbookToken()
+    const token = registrationEmail?.handbookToken ?? getHandbookToken()
     if (!token) {
-      setHandbookMessage('Please complete your registration to download the handbook.')
+      setHandbookMessage('A handbook access link is not available for this registration. Please contact support.')
       return
     }
     setHandbookStarting(true)
@@ -161,6 +150,8 @@ export function RegistrationForm() {
   }, [mutation.isSuccess])
 
   if (mutation.isSuccess) {
+    const handbookToken = registrationEmail?.handbookToken ?? getHandbookToken()
+
     return (
       <GlassCard className="mx-auto w-full max-w-2xl rounded-3xl border border-border/60 bg-card p-7 shadow-xl shadow-black/5 backdrop-blur-xl dark:border-white/10 dark:bg-[#11141c] sm:p-10">
         <div className="mx-auto flex size-16 items-center justify-center rounded-2xl bg-primary/10 text-primary">
@@ -184,7 +175,7 @@ export function RegistrationForm() {
           <button
             type="button"
             onClick={handleDownload}
-            disabled={handbookStarting}
+            disabled={handbookStarting || !handbookToken}
             className="inline-flex items-center justify-center gap-2 rounded-full bg-primary px-6 py-3 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-60"
           >
             {handbookStarting && <Loader2 size={16} className="animate-spin" aria-hidden />}

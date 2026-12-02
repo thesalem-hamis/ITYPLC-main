@@ -126,12 +126,16 @@ Deno.serve(async (req: Request) => {
 
   const { data: signed, error } = await admin.storage
     .from(BUCKET)
-    .createSignedUrl(OBJECT_PATH, 60); // 60 seconds
+    .createSignedUrl(OBJECT_PATH, 60, {
+      download: "ITPLC_2027_Delegate_Handbook.pdf",
+    }); // 60 seconds
 
   if (error || !signed?.signedUrl) {
     console.error("[handbook-download] sign failed:", error?.message);
     return json({ error: "Could not prepare the download." }, 500);
   }
 
+  // A direct navigation to this URL downloads the PDF without requiring the
+  // browser to fetch a cross-origin blob or open a popup.
   return json({ url: signed.signedUrl });
 });

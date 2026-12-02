@@ -11,7 +11,7 @@ export const paths = {
   admin: {
     login: '/admin/login',
     root: '/admin',
-    participants: '/admin/participants',
+    delegates: '/admin/delegates',
     books: '/admin/books',
     zones: '/admin/zones',
     payments: '/admin/payments',
@@ -21,7 +21,8 @@ export const paths = {
   zone: {
     login: '/zone/login',
     root: '/zone',
-    participants: '/zone/participants',
+    delegates: '/zone/delegates',
+    addDelegate: '/zone/add-delegate',
     books: '/zone/books',
     bulkUpload: '/zone/bulk-upload',
     payments: '/zone/payments',

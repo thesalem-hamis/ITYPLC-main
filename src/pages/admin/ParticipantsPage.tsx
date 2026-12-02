@@ -1,5 +1,11 @@
-import { PlaceholderPage } from '@/components/shared/PlaceholderPage'
+import { PageContainer } from '@/components/shared/PageContainer'
+import { ParticipantsExplorer } from '@/features/participants/ParticipantsExplorer'
 
 export default function ParticipantsPage() {
-  return <PlaceholderPage title="Participants" />
+  return (
+    <PageContainer className="grid gap-6 py-10">
+      <h1 className="text-3xl font-bold">Delegates</h1>
+      <ParticipantsExplorer withPaymentActions />
+    </PageContainer>
+  )
 }

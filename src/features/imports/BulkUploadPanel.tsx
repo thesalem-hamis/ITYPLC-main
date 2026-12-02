@@ -98,8 +98,8 @@ export function BulkUploadPanel() {
               Download rows to fix
             </button>
           ) : null}
-          <Link to={paths.zone.participants} className={glassButton}>
-            View participants
+          <Link to={paths.zone.delegates} className={glassButton}>
+            View delegates
           </Link>
           <button type="button" className={primaryButton} onClick={reset}>
             Upload another file
@@ -171,7 +171,7 @@ export function BulkUploadPanel() {
 
       {preview && preview.parsed.fileErrors.length > 0 ? (
         <GlassCard className="max-w-3xl">
-          <h2 className="text-xl font-bold">This file can’t be used</h2>
+          <h2 className="text-xl font-bold">          This file can’t be used</h2>
           <ul role="alert" className="mt-3 list-disc pl-5 text-sm text-destructive">
             {preview.parsed.fileErrors.map((message) => (
               <li key={message}>{message}</li>
