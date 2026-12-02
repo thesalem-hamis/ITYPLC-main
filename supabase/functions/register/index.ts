@@ -7,13 +7,11 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 // ------------------------------------------------------------------
 
 const SITE_URL = Deno.env.get("SITE_URL")?.trim();
-const CORS_HEADERS: Record<string, string> = {
-  "Access-Control-Allow-Origin": SITE_URL && SITE_URL.length > 0 ? SITE_URL : "*",
-  "Access-Control-Allow-Headers":
-    "authorization, x-client-info, apikey, content-type",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-  "Vary": "Origin",
-};
+const CORS_ORIGINS = [
+  SITE_URL?.replace(/\/+$/, ""),
+  "http://localhost:5173",
+  "http://127.0.0.1:5173",
+].filter((origin): origin is string => Boolean(origin));
 
 const MAX_BODY_BYTES = 16_000;
 
@@ -42,14 +40,31 @@ const PHONE_RE = /^\+?[0-9 ()\-.]+$/;
 // HTTP helpers
 // ------------------------------------------------------------------
 
-function preflightResponse(): Response {
-  return new Response("ok", { headers: CORS_HEADERS });
+function corsHeaders(origin: string | null): Record<string, string> {
+  const allowedOrigin =
+    origin && CORS_ORIGINS.includes(origin) ? origin : undefined;
+
+  return {
+    ...(allowedOrigin ? { "Access-Control-Allow-Origin": allowedOrigin } : {}),
+    "Access-Control-Allow-Headers":
+      "authorization, x-client-info, apikey, content-type",
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Vary": "Origin",
+  };
 }
 
-function jsonResponse(body: unknown, status = 200): Response {
+function preflightResponse(origin: string | null): Response {
+  return new Response("ok", { headers: corsHeaders(origin) });
+}
+
+function jsonResponse(
+  body: unknown,
+  status = 200,
+  origin: string | null = null,
+): Response {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { ...CORS_HEADERS, "Content-Type": "application/json" },
+    headers: { ...corsHeaders(origin), "Content-Type": "application/json" },
   });
 }
 
@@ -274,14 +289,20 @@ function registrationConfirmationEmail(data: {
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f6fb;padding:32px 12px;">
       <tr><td align="center">
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:16px;overflow:hidden;border:1px solid rgba(20,23,43,0.1);">
-          <tr><td style="background:#3340f5;padding:28px 32px;">
-            ${
-              logoUrl
-                ? `<img src="${logoUrl}" alt="ITPLC 2027" width="48" height="48" style="display:block;margin:0 0 12px;border-radius:10px;background:#ffffff;padding:4px;" />`
-                : ""
-            }
-            <p style="margin:0;color:#ffffff;font-size:20px;font-weight:bold;letter-spacing:-0.02em;">ITPLC 2027</p>
-            <p style="margin:6px 0 0;color:rgba(255,255,255,0.85);font-size:13px;">International Teens, Youth, Pastors and Leaders Conference</p>
+          <tr><td style="background:#3340f5;padding:24px 32px;">
+            <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+              <tr>
+                ${
+                  logoUrl
+                    ? `<td valign="middle" style="padding:0 18px 0 0;"><img src="${logoUrl}" alt="ITPLC" width="88" height="68" style="display:block;width:88px;height:auto;border:0;" /></td>`
+                    : ""
+                }
+                <td valign="middle">
+                  <p style="margin:0;color:#ffffff;font-size:20px;font-weight:bold;letter-spacing:-0.02em;">ITPLC 2027</p>
+                  <p style="margin:6px 0 0;color:rgba(255,255,255,0.85);font-size:13px;">International Teens, Youth, Pastors and Leaders Conference</p>
+                </td>
+              </tr>
+            </table>
           </td></tr>
           <tr><td style="padding:32px;">
             <p style="margin:0 0 16px;font-size:16px;line-height:1.6;">Dear Esteemed ${title} ${name},</p>
@@ -394,9 +415,13 @@ async function sendBrevo(
 // ------------------------------------------------------------------
 
 Deno.serve(async (req: Request) => {
-  if (req.method === "OPTIONS") return preflightResponse();
+  const origin = req.headers.get("origin");
+  const respond = (body: unknown, status = 200) =>
+    jsonResponse(body, status, origin);
+
+  if (req.method === "OPTIONS") return preflightResponse(origin);
   if (req.method !== "POST") {
-    return jsonResponse({ error: "Method not allowed." }, 405);
+    return respond({ error: "Method not allowed." }, 405);
   }
 
   // Read body (bounded).
@@ -404,24 +429,24 @@ Deno.serve(async (req: Request) => {
   try {
     const text = await req.text();
     if (text.length > MAX_BODY_BYTES) {
-      return jsonResponse({ error: "Request too large." }, 413);
+      return respond({ error: "Request too large." }, 413);
     }
     raw = JSON.parse(text);
   } catch {
-    return jsonResponse({ error: "Invalid JSON body." }, 400);
+    return respond({ error: "Invalid JSON body." }, 400);
   }
 
   const body = (raw ?? {}) as Record<string, unknown>;
 
   // Honeypot: pretend success, save nothing.
   if (typeof body.website === "string" && body.website.trim() !== "") {
-    return jsonResponse({ ok: true, emailSent: false });
+    return respond({ ok: true, emailSent: false });
   }
 
   // Validate.
   const validation = validateRegistration(body);
   if (!validation.ok) {
-    return jsonResponse(
+    return respond(
       { error: "validation_failed", errors: validation.errors },
       422,
     );
@@ -433,7 +458,7 @@ Deno.serve(async (req: Request) => {
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if (!url || !serviceKey) {
     console.error("[register] Missing SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY");
-    return jsonResponse({ error: "insert_failed" }, 500);
+    return respond({ error: "insert_failed" }, 500);
   }
   const admin = createClient(url, serviceKey, {
     auth: { persistSession: false, autoRefreshToken: false },
@@ -448,7 +473,7 @@ Deno.serve(async (req: Request) => {
     .maybeSingle();
 
   if (!zone) {
-    return jsonResponse(
+    return respond(
       { error: "validation_failed", errors: ["Unknown or inactive zone."] },
       422,
     );
@@ -485,7 +510,7 @@ Deno.serve(async (req: Request) => {
     );
     const code = insertError?.code;
     if (code === "23505") {
-      return jsonResponse(
+      return respond(
         {
           error: "duplicate",
           message:
@@ -497,12 +522,12 @@ Deno.serve(async (req: Request) => {
     if (
       code === "23503" || code === "23514" || code === "23502" || code === "22P02"
     ) {
-      return jsonResponse(
+      return respond(
         { error: "validation_failed", errors: ["Some details were not accepted."] },
         422,
       );
     }
-    return jsonResponse({ error: "insert_failed" }, 500);
+    return respond({ error: "insert_failed" }, 500);
   }
 
   // Confirmation email (best-effort) + handbook access token.
@@ -541,7 +566,7 @@ Deno.serve(async (req: Request) => {
     }
   }
 
-  return jsonResponse(
+  return respond(
     { ok: true, id: inserted.id, emailSent, emailError, handbookToken },
     201,
   );
