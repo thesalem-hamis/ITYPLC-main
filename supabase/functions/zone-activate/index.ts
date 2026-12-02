@@ -11,35 +11,47 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const SITE_URL = Deno.env.get("SITE_URL")?.trim();
-const CORS_HEADERS: Record<string, string> = {
-  "Access-Control-Allow-Origin": SITE_URL && SITE_URL.length > 0 ? SITE_URL : "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-  "Vary": "Origin",
-};
+const CORS_ORIGINS = [
+  SITE_URL?.replace(/\/+$/, ""),
+  "http://localhost:5173",
+  "http://127.0.0.1:5173",
+].filter((origin): origin is string => Boolean(origin));
 
-function json(body: unknown, status = 200): Response {
+function corsHeaders(origin: string | null): Record<string, string> {
+  const allowedOrigin = origin && CORS_ORIGINS.includes(origin) ? origin : undefined;
+  return {
+    ...(allowedOrigin ? { "Access-Control-Allow-Origin": allowedOrigin } : {}),
+    "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Vary": "Origin",
+  };
+}
+
+function json(body: unknown, status = 200, origin: string | null = null): Response {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { ...CORS_HEADERS, "Content-Type": "application/json" },
+    headers: { ...corsHeaders(origin), "Content-Type": "application/json" },
   });
 }
 
 const MIN_PASSWORD = 8;
 
 Deno.serve(async (req: Request) => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: CORS_HEADERS });
-  if (req.method !== "POST") return json({ error: "Method not allowed." }, 405);
+  const origin = req.headers.get("origin");
+  const respond = (body: unknown, status = 200) => json(body, status, origin);
+
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders(origin) });
+  if (req.method !== "POST") return respond({ error: "Method not allowed." }, 405);
 
   const url = Deno.env.get("SUPABASE_URL");
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  if (!url || !serviceKey) return json({ error: "Server misconfigured." }, 500);
+  if (!url || !serviceKey) return respond({ error: "Server misconfigured." }, 500);
 
   let raw: unknown;
   try {
     raw = await req.json();
   } catch {
-    return json({ error: "Invalid JSON body." }, 400);
+    return respond({ error: "Invalid JSON body." }, 400);
   }
 
   const body = raw as {
@@ -54,10 +66,10 @@ Deno.serve(async (req: Request) => {
   const password = typeof body.password === "string" ? body.password : "";
   const displayName = typeof body.display_name === "string" ? body.display_name.trim() : "";
 
-  if (!zoneCode) return json({ error: "Zone ID is required." }, 400);
-  if (email.length < 5 || !email.includes("@")) return json({ error: "A valid email is required." }, 400);
+  if (!zoneCode) return respond({ error: "Zone ID is required." }, 400);
+  if (email.length < 5 || !email.includes("@")) return respond({ error: "A valid email is required." }, 400);
   if (password.length < MIN_PASSWORD) {
-    return json({ error: `Password must be at least ${MIN_PASSWORD} characters.` }, 400);
+    return respond({ error: `Password must be at least ${MIN_PASSWORD} characters.` }, 400);
   }
 
   const admin = createClient(url, serviceKey, {
@@ -70,9 +82,9 @@ Deno.serve(async (req: Request) => {
     .eq("zone_id_code", zoneCode)
     .maybeSingle();
 
-  if (!zone) return json({ error: "Invalid Zone ID" }, 404);
+  if (!zone) return respond({ error: "Invalid Zone ID" }, 404);
   if (zone.is_activated) {
-    return json({ error: "This zone is already activated. Use individual staff sign-in." }, 409);
+    return respond({ error: "This zone is already activated. Use individual staff sign-in." }, 409);
   }
 
   const { data: created, error: createError } = await admin.auth.admin.createUser({
@@ -83,7 +95,7 @@ Deno.serve(async (req: Request) => {
 
   if (createError || !created?.user) {
     console.error("[zone-activate] createUser failed:", createError?.message);
-    return json({ error: "Could not create the sign-in account. The email may already be registered." }, 400);
+    return respond({ error: "Could not create the sign-in account. The email may already be registered." }, 400);
   }
 
   const uid = created.user.id;
@@ -98,8 +110,8 @@ Deno.serve(async (req: Request) => {
   if (claimError || !result?.success) {
     console.error("[zone-activate] claim failed:", claimError?.message, result?.error);
     await admin.auth.admin.deleteUser(uid);
-    return json({ error: result?.error ?? "Activation failed. Please try again." }, 400);
+    return respond({ error: result?.error ?? "Activation failed. Please try again." }, 400);
   }
 
-  return json({ ok: true, email, zoneId: result.zone_id }, 201);
+  return respond({ ok: true, email, zoneId: result.zone_id }, 201);
 });
