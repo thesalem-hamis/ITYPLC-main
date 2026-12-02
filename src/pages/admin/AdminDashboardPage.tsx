@@ -1,5 +1,11 @@
-import { PlaceholderPage } from '@/components/shared/PlaceholderPage'
+import { PageContainer } from '@/components/shared/PageContainer'
+import { HqDashboard } from '@/features/dashboard/HqDashboard'
 
 export default function AdminDashboardPage() {
-  return <PlaceholderPage title="HQ Dashboard" />
+  return (
+    <PageContainer className="grid gap-6 py-10">
+      <h1 className="text-3xl font-bold">HQ dashboard</h1>
+      <HqDashboard />
+    </PageContainer>
+  )
 }
