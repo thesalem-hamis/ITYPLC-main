@@ -17,6 +17,8 @@ type FAQGroup = {
 
 const feeCategories = [
   { label: 'Zonal Managers', fee: 25 },
+  { label: 'LoveWorld Graduate Network Coordinators/Leaders', fee: 25 },
+  { label: 'InnerCity Minions for Youth Coordinators/Leaders', fee: 25 },
   { label: 'Teens/Youth Church Pastors & Coordinators', fee: 20 },
   { label: 'TeeVo Club Presidents/Royalties Fellowship Leaders/Cell Leaders', fee: 10 },
   { label: 'Nominated Delegates', fee: 5 },
@@ -80,11 +82,11 @@ const groups: FAQGroup[] = [
     chevron: 'group-open:text-[#d6168f]',
     items: [
       {
-        question: 'How much is the registration fee for ITPLC?',
+        question: 'How much is the registration fee for ITYPLC?',
         answer: (
           <>
             <span className="block font-semibold text-foreground">
-              Registration categories for ITPLC January 2027
+              Registration categories for ITYPLC January 2027
             </span>
             <ul className="mt-3 space-y-2">
               {feeCategories.map((item) => (

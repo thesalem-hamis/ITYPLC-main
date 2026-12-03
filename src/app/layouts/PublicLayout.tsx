@@ -21,7 +21,7 @@ export function PublicLayout() {
             alt="Teens Ministry logo"
             className="size-9 shrink-0 rounded-full object-cover"
           />
-          <p>© ITPLC 2027. All rights reserved.</p>
+          <p>© ITYPLC 2027. All rights reserved.</p>
         </PageContainer>
       </footer>
 

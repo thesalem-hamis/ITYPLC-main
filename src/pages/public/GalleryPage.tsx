@@ -335,7 +335,7 @@ export default function GalleryPage() {
 
       <PageHeader
         eyebrow="Gallery"
-        title="Moments from ITPLC 2026"
+        title="Moments from ITYPLC 2026"
         description="Photos from the conference, in one place."
       />
 

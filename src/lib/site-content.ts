@@ -1,7 +1,7 @@
 // Central, editable public-site content. Facts not yet supplied by the organisers are
 // `null` and render as "To be announced". Nothing here is invented: fill these in when approved.
 export const siteContent = {
-  name: 'ITPLC 2027',
+  name: 'ITYPLC 2027',
   fullName: 'International Teens, Youth, Pastors and Leaders Conference',
   dates: null as string | null,
   venue: null as string | null,

@@ -1,0 +1,261 @@
+import { ArrowLeft, Check, FileSpreadsheet, LoaderCircle, PartyPopper } from 'lucide-react'
+import { useState } from 'react'
+
+import { cn } from '@/lib/utils'
+import { card, glassButton, primaryButton } from './importStyles'
+import type { ImportRow, ParsedFile, PreviewRow } from './validate'
+
+export interface ImportRequestDetails {
+  rows: ImportRow[]
+  rowsInFile: number
+  rowsRejected: number
+  rowsSkipped: number
+  /** Rows that had errors, so they can be offered for download afterwards */
+  rejected: PreviewRow[]
+}
+
+interface ReviewStepProps {
+  fileName: string
+  parsed: ParsedFile
+  onBack: () => void
+  onImport: (details: ImportRequestDetails) => void
+  saving: boolean
+  saveError: boolean
+}
+
+const rowName = (row: PreviewRow) => (row.data ? `${row.data.first_name} ${row.data.surname}` : `${row.cells[0] ?? ''} ${row.cells[1] ?? ''}`.trim() || '(blank)')
+
+interface RowCheckProps {
+  row: PreviewRow
+  included: boolean
+  onToggle: (checked: boolean) => void
+  /** Bigger tap target for phones */
+  roomy?: boolean
+}
+
+/** The "Check" result for one row: its errors, a duplicate warning with an opt-in, or a Ready badge. */
+function RowCheck({ row, included, onToggle, roomy = false }: RowCheckProps) {
+  if (!row.data) {
+    return (
+      <ul className="list-disc pl-4 text-rose-700">
+        {row.errors.map((message) => (
+          <li key={message}>{message}</li>
+        ))}
+      </ul>
+    )
+  }
+
+  if (row.duplicates.length > 0) {
+    return (
+      <div className="text-amber-800">
+        <ul className="list-disc pl-4">
+          {row.duplicates.map((match) => (
+            <li key={match.description}>{match.description}</li>
+          ))}
+        </ul>
+        <label className={cn('flex items-center gap-2.5 font-medium text-foreground', roomy ? 'mt-2 min-h-11' : 'mt-1.5')}>
+          <input
+            type="checkbox"
+            className={cn('accent-primary', roomy ? 'size-5' : 'size-4')}
+            checked={included}
+            onChange={(event) => onToggle(event.target.checked)}
+            aria-label={`Import anyway: row ${row.rowNumber}`}
+          />
+          Import anyway
+        </label>
+      </div>
+    )
+  }
+
+  return (
+    <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700 ring-1 ring-emerald-600/20 ring-inset">
+      <Check aria-hidden className="size-3" strokeWidth={2.5} />
+      Ready
+    </span>
+  )
+}
+
+export function ReviewStep({ fileName, parsed, onBack, onImport, saving, saveError }: ReviewStepProps) {
+  const [included, setIncluded] = useState<ReadonlySet<number>>(new Set())
+  const [onlyAttention, setOnlyAttention] = useState(false)
+
+  const rows = parsed.rows
+  const clean = rows.filter((row) => row.data && row.duplicates.length === 0)
+  const review = rows.filter((row) => row.data && row.duplicates.length > 0)
+  const errors = rows.filter((row) => !row.data)
+  const toImport = [...clean, ...review.filter((row) => included.has(row.rowNumber))]
+  const skipped = review.length - (toImport.length - clean.length)
+  const shown = onlyAttention ? rows.filter((row) => !row.data || row.duplicates.length > 0) : rows
+
+  const stats: { label: string; value: number; tone: string }[] = [
+    { label: 'Ready to import', value: clean.length, tone: clean.length > 0 ? 'text-emerald-600' : '' },
+    { label: 'Possible duplicates', value: review.length, tone: review.length > 0 ? 'text-amber-600' : '' },
+    { label: 'Rows with errors', value: errors.length, tone: errors.length > 0 ? 'text-rose-600' : '' },
+    { label: 'Rows in file', value: rows.length, tone: '' },
+  ]
+
+  function toggle(rowNumber: number, checked: boolean) {
+    setIncluded((current) => {
+      const next = new Set(current)
+      if (checked) next.add(rowNumber)
+      else next.delete(rowNumber)
+      return next
+    })
+  }
+
+  return (
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-5 sm:gap-6">
+      <div className="min-w-0">
+        <h2 className="font-display text-xl font-bold sm:text-2xl">Review your file</h2>
+        <p className="mt-3 inline-flex max-w-full items-center gap-2 rounded-full border border-border bg-white px-3.5 py-1.5 text-xs font-medium text-muted-foreground">
+          <FileSpreadsheet aria-hidden className="size-3.5 shrink-0" />
+          <span className="min-w-0 truncate">{fileName}</span>
+        </p>
+        {parsed.notices.map((notice) => (
+          <p key={notice} className="mt-2 text-sm text-muted-foreground">
+            {notice}
+          </p>
+        ))}
+      </div>
+
+      <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {stats.map((stat) => (
+          <div key={stat.label} className={cn(card, 'min-w-0 px-3 py-4 text-center sm:px-4')}>
+            <dd className={cn('font-display text-3xl font-bold tabular-nums', stat.tone)}>{stat.value}</dd>
+            <dt className="mt-1 text-sm text-muted-foreground">{stat.label}</dt>
+          </div>
+        ))}
+      </dl>
+
+      <p className="text-sm leading-6 text-muted-foreground">
+        Rows with errors are left out so the rest can be imported, and you can download them to fix afterwards. A possible duplicate shares a name and surname with someone already in your zone or
+        earlier in this file: tick “Import anyway” only if they are a different person. Rows marked Yes are recorded as paid on your zone’s word.
+      </p>
+
+      <section className="min-w-0">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          <h3 className="font-display text-base font-bold">Preview</h3>
+          <label className="flex min-h-9 items-center gap-2 text-sm font-medium">
+            <input type="checkbox" checked={onlyAttention} onChange={(event) => setOnlyAttention(event.target.checked)} className="size-4 accent-primary" />
+            Only show rows that need attention
+          </label>
+        </div>
+
+        <div className={cn(card, 'min-w-0 overflow-hidden rounded-2xl')}>
+          {/* Phones and tablets: one card per row */}
+          <ul className="grid max-h-[70dvh] divide-y divide-border overflow-y-auto xl:hidden" aria-label="Uploaded rows">
+            {shown.length === 0 ? <li className="px-4 py-10 text-center text-sm text-muted-foreground">Nothing needs attention.</li> : null}
+            {shown.map((row) => (
+              <li key={row.rowNumber} className="grid gap-3 p-4">
+                <div className="min-w-0">
+                  <p className="text-xs text-muted-foreground">Row {row.rowNumber}</p>
+                  <p className="font-semibold break-words">{rowName(row)}</p>
+                </div>
+
+                <dl className="grid grid-cols-2 gap-x-4 gap-y-2.5 text-sm">
+                  <div className="min-w-0">
+                    <dt className="text-xs text-muted-foreground">KingsChat</dt>
+                    <dd className="font-medium break-all">{row.data?.kingschat_username ?? (row.cells[2] || '—')}</dd>
+                  </div>
+                  <div className="min-w-0">
+                    <dt className="text-xs text-muted-foreground">Age range</dt>
+                    <dd className="font-medium">{row.data?.age_range ?? (row.cells[5] || '—')}</dd>
+                  </div>
+                  <div className="col-span-2 min-w-0">
+                    <dt className="text-xs text-muted-foreground">Designation</dt>
+                    <dd className="font-medium break-words">{row.data ? `${row.data.title}, ${row.data.designation}` : row.cells[3] || '—'}</dd>
+                  </div>
+                  <div className="min-w-0">
+                    <dt className="text-xs text-muted-foreground">Paid</dt>
+                    <dd className="font-medium">{row.data ? (row.data.payment_status === 'paid' ? 'Yes' : 'No') : row.cells[6] || '—'}</dd>
+                  </div>
+                </dl>
+
+                <div className="text-sm">
+                  <RowCheck row={row} included={included.has(row.rowNumber)} onToggle={(checked) => toggle(row.rowNumber, checked)} roomy />
+                </div>
+              </li>
+            ))}
+          </ul>
+
+          {/* Wide screens: full table */}
+          <div className="hidden max-h-[30rem] overflow-auto xl:block" tabIndex={0} role="region" aria-label="Uploaded rows, scroll to see all columns">
+            <table className="w-full min-w-[46rem] text-left text-sm">
+              <caption className="sr-only">Preview of the uploaded file</caption>
+              <thead className="sticky top-0 z-10 bg-secondary text-xs text-muted-foreground">
+                <tr>
+                  {['Row', 'Name', 'KingsChat', 'Designation', 'Age range', 'Paid', 'Check'].map((heading) => (
+                    <th key={heading} scope="col" className="px-4 py-2.5 font-semibold whitespace-nowrap">
+                      {heading}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {shown.length === 0 ? (
+                  <tr>
+                    <td colSpan={7} className="px-4 py-10 text-center text-muted-foreground">
+                      Nothing needs attention.
+                    </td>
+                  </tr>
+                ) : null}
+                {shown.map((row) => (
+                  <tr key={row.rowNumber} className="align-top transition-colors hover:bg-muted/30">
+                    <td className="px-4 py-3 text-muted-foreground tabular-nums">{row.rowNumber}</td>
+                    <td className="px-4 py-3 font-semibold">{rowName(row)}</td>
+                    <td className="px-4 py-3 text-muted-foreground">{row.data?.kingschat_username ?? row.cells[2]}</td>
+                    <td className="px-4 py-3">{row.data ? `${row.data.title}, ${row.data.designation}` : row.cells[3]}</td>
+                    <td className="px-4 py-3 whitespace-nowrap">{row.data?.age_range ?? row.cells[5]}</td>
+                    <td className="px-4 py-3">{row.data ? (row.data.payment_status === 'paid' ? 'Yes' : 'No') : row.cells[6]}</td>
+                    <td className="px-4 py-3">
+                      <RowCheck row={row} included={included.has(row.rowNumber)} onToggle={(checked) => toggle(row.rowNumber, checked)} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      {saveError ? (
+        <p role="alert" className="rounded-2xl border border-destructive/25 bg-destructive/5 px-4 py-3 text-sm font-medium text-destructive">
+          The import failed and nothing was saved. Please try again.
+        </p>
+      ) : null}
+
+      <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <button type="button" className={cn(glassButton, 'max-sm:w-full max-sm:justify-center')} onClick={onBack} disabled={saving}>
+          <ArrowLeft aria-hidden className="size-4" />
+          Back to columns
+        </button>
+        <button
+          type="button"
+          disabled={toImport.length === 0 || saving}
+          className={cn(primaryButton, 'max-sm:w-full max-sm:justify-center')}
+          onClick={() =>
+            onImport({
+              rows: toImport.flatMap((row) => (row.data ? [row.data] : [])),
+              rowsInFile: rows.length,
+              rowsRejected: errors.length,
+              rowsSkipped: skipped,
+              rejected: errors,
+            })
+          }
+        >
+          {saving ? (
+            <>
+              <LoaderCircle aria-hidden className="size-4 animate-spin motion-reduce:animate-none" />
+              Importing…
+            </>
+          ) : (
+            <>
+              <PartyPopper aria-hidden className="size-4" />
+              Import {toImport.length} delegate{toImport.length === 1 ? '' : 's'}
+            </>
+          )}
+        </button>
+      </div>
+    </div>
+  )
+}

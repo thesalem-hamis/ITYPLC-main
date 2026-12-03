@@ -1,39 +1,60 @@
-import { Outlet } from 'react-router-dom'
-import { NavItem } from '@/components/shared/NavItems'
-import { UserMenu } from '@/components/shared/UserMenu'
+import type { CSSProperties } from 'react'
+import { Outlet, useLocation } from 'react-router-dom'
+import { CreditCard, LayoutDashboard, Upload, Users } from 'lucide-react'
+
+import { PortalSidebar, type PortalNavItem } from '@/components/shared/PortalSidebar'
 import { paths } from '@/app/router/paths'
 import { useRegistrationRealtime } from '@/features/dashboard/useRegistrationRealtime'
 
-const navItems = [
-  { to: paths.zone.root, label: 'Dashboard', end: true },
-  { to: paths.zone.delegates, label: 'Delegates' },
-  { to: paths.zone.bulkUpload, label: 'Bulk Upload' },
-  { to: paths.zone.payments, label: 'Payments' },
+const navItems: PortalNavItem[] = [
+  { to: paths.zone.root, label: 'Dashboard', shortLabel: 'Home', icon: LayoutDashboard, end: true },
+  { to: paths.zone.delegates, label: 'Delegates', icon: Users },
+  { to: paths.zone.bulkUpload, label: 'Bulk Upload', shortLabel: 'Upload', icon: Upload },
+  { to: paths.zone.payments, label: 'Payments', icon: CreditCard },
 ]
+
+/**
+ * The zone portal is always plain white, even if the site theme is set to dark.
+ * Scoping the light tokens to this wrapper leaves index.css untouched: everything
+ * inside (cards, borders, the sidebar's active tab) reads these values instead.
+ */
+const lightTokens = {
+  colorScheme: 'light',
+  '--background': '#ffffff',
+  '--foreground': '#14172b',
+  '--card': '#ffffff',
+  '--card-foreground': '#14172b',
+  '--popover': '#ffffff',
+  '--popover-foreground': '#14172b',
+  '--secondary': '#f1f3f9',
+  '--secondary-foreground': '#14172b',
+  '--muted': '#f1f3f9',
+  '--muted-foreground': '#565b78',
+  '--accent': 'rgb(51 64 245 / 0.08)',
+  '--accent-foreground': '#14172b',
+  '--border': 'rgb(20 23 43 / 0.1)',
+  '--input': 'rgb(20 23 43 / 0.15)',
+} as CSSProperties
 
 export function ZoneLayout() {
   useRegistrationRealtime()
+  const { pathname } = useLocation()
 
   return (
-    <div className="flex min-h-svh flex-col md:flex-row">
-      <aside className="flex flex-col border-b bg-muted/40 p-4 md:w-60 md:border-r md:border-b-0">
-        <div className="flex items-center justify-between gap-2 md:block">
-          <p className="mb-4 font-semibold">ITPLC Zone Portal</p>
-          <div className="md:hidden">
-            <UserMenu />
-          </div>
+    <div className="flex min-h-svh flex-col bg-white text-foreground md:flex-row" style={lightTokens}>
+      <PortalSidebar
+        tone="pink"
+        title="ITPLC Zone Portal"
+        subtitle="Zone administration"
+        ariaLabel="Zone administration"
+        items={navItems}
+      />
+      {/* Bottom padding keeps content clear of the attached tab bar on phones */}
+      <main className="min-w-0 flex-1 overflow-x-clip pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:pb-0">
+        {/* Keyed by route so each page eases in when you move between links */}
+        <div key={pathname} className="animate-in fade-in-0 slide-in-from-bottom-2 duration-300 motion-reduce:animate-none">
+          <Outlet />
         </div>
-        <nav aria-label="Zone administration" className="flex flex-wrap gap-1 md:flex-col">
-          {navItems.map((item) => (
-            <NavItem key={item.to} {...item} />
-          ))}
-        </nav>
-        <div className="mt-auto hidden md:block">
-          <UserMenu />
-        </div>
-      </aside>
-      <main className="flex-1">
-        <Outlet />
       </main>
     </div>
   )
