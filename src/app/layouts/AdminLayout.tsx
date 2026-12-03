@@ -1,17 +1,54 @@
+// import { Outlet } from 'react-router-dom'
+// import { BookOpen, CreditCard, FileInput, FileOutput, LayoutDashboard, MapPinned, Users } from 'lucide-react'
+
+// import { PortalSidebar, type PortalNavItem } from '@/components/shared/PortalSidebar'
+// import { paths } from '@/app/router/paths'
+// import { useRegistrationRealtime } from '@/features/dashboard/useRegistrationRealtime'
+
+// const navItems: PortalNavItem[] = [
+//   { to: paths.admin.root, label: 'Dashboard', icon: LayoutDashboard, end: true },
+//   { to: paths.admin.delegates, label: 'Delegates', icon: Users },
+//   { to: paths.admin.books, label: 'Books & Publications', icon: BookOpen },
+//   { to: paths.admin.zones, label: 'Zones', icon: MapPinned },
+//   { to: paths.admin.payments, label: 'Payments', icon: CreditCard },
+//   { to: paths.admin.imports, label: 'Imports', icon: FileInput },
+//   { to: paths.admin.exports, label: 'Exports', icon: FileOutput },
+// ]
+
+// export function AdminLayout() {
+//   useRegistrationRealtime()
+
+//   return (
+//     <div className="flex min-h-svh flex-col md:flex-row">
+//       <PortalSidebar
+//         tone="blue"
+//         title="ITPLC HQ"
+//         subtitle="HQ administration"
+//         ariaLabel="HQ administration"
+//         items={navItems}
+//       />
+//       <main className="min-w-0 flex-1">
+//         <Outlet />
+//       </main>
+//     </div>
+//   )
+// }
+
 import { Outlet } from 'react-router-dom'
-import { NavItem } from '@/components/shared/NavItems'
-import { UserMenu } from '@/components/shared/UserMenu'
+import { BookOpen, CreditCard, FileInput, FileOutput, LayoutDashboard, MapPinned, Users } from 'lucide-react'
+
+import { PortalSidebar, type PortalNavItem } from '@/components/shared/PortalSidebar'
 import { paths } from '@/app/router/paths'
 import { useRegistrationRealtime } from '@/features/dashboard/useRegistrationRealtime'
 
-const navItems = [
-  { to: paths.admin.root, label: 'Dashboard', end: true },
-  { to: paths.admin.delegates, label: 'Delegates' },
-  { to: paths.admin.books, label: 'Books & Publications' },
-  { to: paths.admin.zones, label: 'Zones' },
-  { to: paths.admin.payments, label: 'Payments' },
-  { to: paths.admin.imports, label: 'Imports' },
-  { to: paths.admin.exports, label: 'Exports' },
+const navItems: PortalNavItem[] = [
+  { to: paths.admin.root, label: 'Dashboard', shortLabel: 'Home', icon: LayoutDashboard, end: true },
+  { to: paths.admin.delegates, label: 'Delegates', icon: Users },
+  { to: paths.admin.books, label: 'Books & Publications', shortLabel: 'Books', icon: BookOpen },
+  { to: paths.admin.zones, label: 'Zones', icon: MapPinned },
+  { to: paths.admin.payments, label: 'Payments', icon: CreditCard },
+  { to: paths.admin.imports, label: 'Imports', icon: FileInput },
+  { to: paths.admin.exports, label: 'Exports', icon: FileOutput },
 ]
 
 export function AdminLayout() {
@@ -19,23 +56,15 @@ export function AdminLayout() {
 
   return (
     <div className="flex min-h-svh flex-col md:flex-row">
-      <aside className="flex flex-col border-b bg-muted/40 p-4 md:w-60 md:border-r md:border-b-0">
-        <div className="flex items-center justify-between gap-2 md:block">
-          <p className="mb-4 font-semibold">ITPLC HQ</p>
-          <div className="md:hidden">
-            <UserMenu />
-          </div>
-        </div>
-        <nav aria-label="HQ administration" className="flex flex-wrap gap-1 md:flex-col">
-          {navItems.map((item) => (
-            <NavItem key={item.to} {...item} />
-          ))}
-        </nav>
-        <div className="mt-auto hidden md:block">
-          <UserMenu />
-        </div>
-      </aside>
-      <main className="flex-1">
+      <PortalSidebar
+        tone="blue"
+        title="ITPLC HQ"
+        subtitle="HQ administration"
+        ariaLabel="HQ administration"
+        items={navItems}
+      />
+      {/* Bottom padding keeps content clear of the attached tab bar on phones */}
+      <main className="min-w-0 flex-1 pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:pb-0">
         <Outlet />
       </main>
     </div>

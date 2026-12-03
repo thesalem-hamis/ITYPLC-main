@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { Navigate, useLocation } from 'react-router-dom'
 
 import { paths } from '@/app/router/paths'
+import { PortalSkeleton } from '@/components/shared/PortalSkeleton'
 import { useAuth } from '@/lib/auth-context'
 import type { AppRole } from '@/types/domain'
 
@@ -12,7 +13,7 @@ interface RequireRoleProps {
 }
 
 /**
- * Guards a subtree by role. While the session is loading it renders nothing
+ * Guards a subtree by role. While the session is loading it shows a skeleton of the portal
  * (avoids a flash of protected content). Unauthenticated users are sent to the
  * matching login page; authenticated users with the wrong role are sent to
  * their own portal.
@@ -22,11 +23,7 @@ export function RequireRole({ allow, children }: RequireRoleProps) {
   const location = useLocation()
 
   if (loading) {
-    return (
-      <div className="flex min-h-svh items-center justify-center text-sm text-muted-foreground">
-        Loading…
-      </div>
-    )
+    return <PortalSkeleton tone={allow[0] === 'hq_admin' ? 'blue' : 'pink'} />
   }
 
   if (!session) {

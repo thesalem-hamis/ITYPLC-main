@@ -1,13 +1,22 @@
 import { useState, type FormEvent } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
-import { Loader2 } from 'lucide-react'
+import { ArrowUpRight, Loader2 } from 'lucide-react'
 
-import { GlassCard } from '@/components/shared/GlassCard'
 import { Input } from '@/components/forms/controls'
 import { paths } from '@/app/router/paths'
 import { useAuth } from '@/lib/auth-context'
 import { fetchProfile } from '@/lib/profile'
 import { supabase } from '@/lib/supabase'
+// import {
+//   AuthLayout,
+//   PasswordInput,
+//   authInputClass,
+//   authLinkButton,
+//   authPrimaryButton,
+//   authPrimaryButtonStyle,
+// } from './AuthLayout'
+import { AuthLayout, PasswordInput } from './AuthLayout'
+import { authInputClass, authLinkButton, authPrimaryButton, authPrimaryButtonStyle } from './authStyles'
 
 interface ZoneLookup {
   exists: boolean
@@ -20,15 +29,6 @@ interface ZoneLookup {
 }
 
 type Step = 'zone' | 'activate' | 'credentials' | 'forgot' | 'reset'
-
-const inputClassName =
-  'h-13 w-full rounded-xl border border-border bg-background px-4 text-sm text-foreground shadow-sm outline-none transition-all placeholder:text-muted-foreground/65 hover:border-primary/50 focus:border-primary focus:ring-4 focus:ring-primary/10 dark:border-white/15 dark:bg-white/[0.045] dark:text-white dark:placeholder:text-white/40 disabled:cursor-not-allowed disabled:opacity-60'
-
-const primaryButton =
-  'mt-1 inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-primary px-6 font-display text-sm font-bold text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-60'
-
-const linkButton =
-  'text-sm font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
 
 function errorMessage(err: unknown, fallback: string): string {
   if (err instanceof Error && err.message) return err.message
@@ -224,12 +224,18 @@ export function ZoneLoginFlow() {
   const feedback = (
     <>
       {error && (
-        <p role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm font-medium text-destructive">
+        <p
+          role="alert"
+          className="rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm font-medium text-destructive"
+        >
           {error}
         </p>
       )}
       {info && (
-        <p role="status" className="rounded-xl border border-border bg-muted/50 px-4 py-3 text-sm text-muted-foreground">
+        <p
+          role="status"
+          className="rounded-xl border border-border bg-muted/50 px-4 py-3 text-sm text-muted-foreground"
+        >
           {info}
         </p>
       )}
@@ -240,7 +246,7 @@ export function ZoneLoginFlow() {
     step === 'activate'
       ? 'Activate your zone'
       : step === 'credentials'
-        ? 'Staff sign in'
+        ? 'Zonal Manager sign in'
         : step === 'forgot'
           ? 'Reset your password'
           : step === 'reset'
@@ -251,233 +257,244 @@ export function ZoneLoginFlow() {
     step === 'activate'
       ? `First-time activation for ${zone?.zoneIdCode ?? zoneCode}. Create the sign-in account for this zone.`
       : step === 'credentials'
-        ? `Sign in with your individual staff account for ${zone?.zoneIdCode ?? zoneCode}.`
+        ? `Sign in with your individual zone account for ${zone?.zoneIdCode ?? zoneCode}.`
         : step === 'forgot'
-          ? 'Enter the email registered with your individual staff account.'
+          ? 'Enter the email registered with your individual zone account.'
           : step === 'reset'
             ? 'Set a new password, then sign in with your Zone ID.'
-            : 'Enter your permanent Zone ID to begin.'
+            : 'Enter your permanent zone ID to begin.'
 
   return (
-    <div className="flex min-h-svh items-center justify-center px-4 py-12">
-      <GlassCard className="w-full max-w-md rounded-3xl border border-border/70 bg-card p-7 shadow-xl dark:border-white/10 dark:bg-[#11141c] sm:p-9">
-        <h1 className="text-2xl font-bold tracking-tight">{title}</h1>
-        <p className="mt-2 text-sm leading-6 text-muted-foreground">{intro}</p>
+    <AuthLayout
+      tone="pink"
+      accent="Zonal Manager"
+      description="Sign in to manage your zone’s delegates, payments and publications for ITPLC 2027."
+      title={title}
+      intro={intro}
+      protectedNote="Protected zone access"
+    >
+      {step === 'zone' && (
+        <form onSubmit={onLookup} className="grid gap-5">
+          <div>
+            <label htmlFor="zone-code" className="mb-1.5 block text-sm font-semibold">
+              Zone ID
+            </label>
+            <Input
+              id="zone-code"
+              value={zoneCode}
+              onChange={(e) => setZoneCode(e.target.value.toUpperCase())}
+              className={authInputClass}
+              placeholder="ITY-Z001"
+              autoComplete="off"
+              required
+            />
+          </div>
+          {feedback}
+          <button type="submit" disabled={busy} className={authPrimaryButton} style={authPrimaryButtonStyle}>
+            {busy && <Loader2 size={16} className="animate-spin" aria-hidden />}
+            {busy ? 'Checking…' : 'Continue'}
+            {!busy && <ArrowUpRight size={16} aria-hidden />}
+          </button>
+        </form>
+      )}
 
-        {step === 'zone' && (
-          <form onSubmit={onLookup} className="mt-7 grid gap-5">
-            <div>
-              <label htmlFor="zone-code" className="mb-1.5 block text-sm font-semibold">
-                Zone ID
-              </label>
-              <Input
-                id="zone-code"
-                value={zoneCode}
-                onChange={(e) => setZoneCode(e.target.value.toUpperCase())}
-                className={inputClassName}
-                placeholder="ITY-Z001"
-                autoComplete="off"
-                required
-              />
-            </div>
-            {feedback}
-            <button type="submit" disabled={busy} className={primaryButton}>
-              {busy && <Loader2 size={16} className="animate-spin" aria-hidden />}
-              {busy ? 'Checking…' : 'Continue'}
-            </button>
-          </form>
-        )}
+      {step === 'activate' && (
+        <form onSubmit={onActivate} className="grid gap-5">
+          <div>
+            <label htmlFor="activate-email" className="mb-1.5 block text-sm font-semibold">
+              Email
+            </label>
+            <Input
+              id="activate-email"
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              className={authInputClass}
+              placeholder="you@example.com"
+              autoComplete="email"
+              required
+            />
+            <p className="mt-2 text-xs text-muted-foreground">This email becomes the sign-in account for this zone.</p>
+          </div>
+          <div>
+            <label htmlFor="activate-name" className="mb-1.5 block text-sm font-semibold">
+              Your name <span className="font-normal text-muted-foreground">(optional)</span>
+            </label>
+            <Input
+              id="activate-name"
+              value={displayName}
+              onChange={(e) => setDisplayName(e.target.value)}
+              className={authInputClass}
+              placeholder="e.g. John"
+              autoComplete="name"
+            />
+          </div>
+          <div>
+            <label htmlFor="activate-password" className="mb-1.5 block text-sm font-semibold">
+              Create Password
+            </label>
+            <PasswordInput
+              id="activate-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              className={authInputClass}
+              placeholder="At least 8 characters"
+              autoComplete="new-password"
+              required
+            />
+          </div>
+          <div>
+            <label htmlFor="activate-confirm" className="mb-1.5 block text-sm font-semibold">
+              Confirm Password
+            </label>
+            <PasswordInput
+              id="activate-confirm"
+              value={confirm}
+              onChange={(e) => setConfirm(e.target.value)}
+              className={authInputClass}
+              placeholder="Repeat the password"
+              autoComplete="new-password"
+              required
+            />
+          </div>
+          {feedback}
+          <button type="submit" disabled={busy} className={authPrimaryButton} style={authPrimaryButtonStyle}>
+            {busy && <Loader2 size={16} className="animate-spin" aria-hidden />}
+            {busy ? 'Activating…' : 'Activate zone'}
+          </button>
+          <button type="button" onClick={goToZoneStep} className={authLinkButton}>
+            Use a different Zone ID
+          </button>
+        </form>
+      )}
 
-        {step === 'activate' && (
-          <form onSubmit={onActivate} className="mt-7 grid gap-5">
-            <div>
-              <label htmlFor="activate-email" className="mb-1.5 block text-sm font-semibold">
-                Email
-              </label>
-              <Input
-                id="activate-email"
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className={inputClassName}
-                placeholder="you@example.com"
-                autoComplete="email"
-                required
-              />
-              <p className="mt-2 text-xs text-muted-foreground">
-                This email becomes the sign-in account for this zone.
-              </p>
-            </div>
-            <div>
-              <label htmlFor="activate-name" className="mb-1.5 block text-sm font-semibold">
-                Your name <span className="font-normal text-muted-foreground">(optional)</span>
-              </label>
-              <Input
-                id="activate-name"
-                value={displayName}
-                onChange={(e) => setDisplayName(e.target.value)}
-                className={inputClassName}
-                placeholder="e.g. John"
-                autoComplete="name"
-              />
-            </div>
-            <div>
-              <label htmlFor="activate-password" className="mb-1.5 block text-sm font-semibold">
-                Create Password
-              </label>
-              <Input
-                id="activate-password"
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className={inputClassName}
-                placeholder="At least 8 characters"
-                autoComplete="new-password"
-                required
-              />
-            </div>
-            <div>
-              <label htmlFor="activate-confirm" className="mb-1.5 block text-sm font-semibold">
-                Confirm Password
-              </label>
-              <Input
-                id="activate-confirm"
-                type="password"
-                value={confirm}
-                onChange={(e) => setConfirm(e.target.value)}
-                className={inputClassName}
-                placeholder="Repeat the password"
-                autoComplete="new-password"
-                required
-              />
-            </div>
-            {feedback}
-            <button type="submit" disabled={busy} className={primaryButton}>
-              {busy && <Loader2 size={16} className="animate-spin" aria-hidden />}
-              {busy ? 'Activating…' : 'Activate zone'}
+      {step === 'credentials' && (
+        <form onSubmit={onCredentials} className="grid gap-5">
+          <div>
+            <label htmlFor="email" className="mb-1.5 block text-sm font-semibold">
+              Email
+            </label>
+            <Input
+              id="email"
+              type="email"
+              autoComplete="email"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              className={authInputClass}
+              placeholder="you@example.com"
+            />
+          </div>
+          <div>
+            <label htmlFor="password" className="mb-1.5 block text-sm font-semibold">
+              Password
+            </label>
+            <PasswordInput
+              id="password"
+              autoComplete="current-password"
+              required
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              className={authInputClass}
+              placeholder="Your password"
+            />
+          </div>
+          {feedback}
+          <button type="submit" disabled={busy} className={authPrimaryButton} style={authPrimaryButtonStyle}>
+            {busy && <Loader2 size={16} className="animate-spin" aria-hidden />}
+            {busy ? 'Signing in…' : 'Sign in'}
+            {!busy && <ArrowUpRight size={16} aria-hidden />}
+          </button>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <button
+              type="button"
+              onClick={() => {
+                resetFeedback()
+                setStepState('forgot')
+              }}
+              className={authLinkButton}
+            >
+              Forgot password?
             </button>
-            <button type="button" onClick={goToZoneStep} className={linkButton}>
+            <button type="button" onClick={goToZoneStep} className={authLinkButton}>
               Use a different Zone ID
             </button>
-          </form>
-        )}
+          </div>
+        </form>
+      )}
 
-        {step === 'credentials' && (
-          <form onSubmit={onCredentials} className="mt-7 grid gap-5">
-            <div>
-              <label htmlFor="email" className="mb-1.5 block text-sm font-semibold">
-                Email
-              </label>
-              <Input
-                id="email"
-                type="email"
-                autoComplete="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className={inputClassName}
-                placeholder="you@example.com"
-              />
-            </div>
-            <div>
-              <label htmlFor="password" className="mb-1.5 block text-sm font-semibold">
-                Password
-              </label>
-              <Input
-                id="password"
-                type="password"
-                autoComplete="current-password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className={inputClassName}
-                placeholder="Your password"
-              />
-            </div>
-            {feedback}
-            <button type="submit" disabled={busy} className={primaryButton}>
-              {busy && <Loader2 size={16} className="animate-spin" aria-hidden />}
-              {busy ? 'Signing in…' : 'Sign in'}
-            </button>
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <button type="button" onClick={() => { resetFeedback(); setStepState('forgot') }} className={linkButton}>
-                Forgot password?
-              </button>
-              <button type="button" onClick={goToZoneStep} className={linkButton}>
-                Use a different Zone ID
-              </button>
-            </div>
-          </form>
-        )}
+      {step === 'forgot' && (
+        <form onSubmit={onForgot} className="grid gap-5">
+          <div>
+            <label htmlFor="forgot-email" className="mb-1.5 block text-sm font-semibold">
+              Email
+            </label>
+            <Input
+              id="forgot-email"
+              type="email"
+              autoComplete="email"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              className={authInputClass}
+              placeholder="you@example.com"
+            />
+          </div>
+          {feedback}
+          <button type="submit" disabled={busy} className={authPrimaryButton} style={authPrimaryButtonStyle}>
+            {busy && <Loader2 size={16} className="animate-spin" aria-hidden />}
+            {busy ? 'Sending…' : 'Send reset link'}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              resetFeedback()
+              setStepState('credentials')
+            }}
+            className={authLinkButton}
+          >
+            Back to sign in
+          </button>
+        </form>
+      )}
 
-        {step === 'forgot' && (
-          <form onSubmit={onForgot} className="mt-7 grid gap-5">
-            <div>
-              <label htmlFor="forgot-email" className="mb-1.5 block text-sm font-semibold">
-                Email
-              </label>
-              <Input
-                id="forgot-email"
-                type="email"
-                autoComplete="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className={inputClassName}
-                placeholder="you@example.com"
-              />
-            </div>
-            {feedback}
-            <button type="submit" disabled={busy} className={primaryButton}>
-              {busy && <Loader2 size={16} className="animate-spin" aria-hidden />}
-              {busy ? 'Sending…' : 'Send reset link'}
-            </button>
-            <button type="button" onClick={() => { resetFeedback(); setStepState('credentials') }} className={linkButton}>
-              Back to sign in
-            </button>
-          </form>
-        )}
-
-        {step === 'reset' && (
-          <form onSubmit={onReset} className="mt-7 grid gap-5">
-            <div>
-              <label htmlFor="reset-password" className="mb-1.5 block text-sm font-semibold">
-                New Password
-              </label>
-              <Input
-                id="reset-password"
-                type="password"
-                autoComplete="new-password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className={inputClassName}
-                placeholder="At least 8 characters"
-              />
-            </div>
-            <div>
-              <label htmlFor="reset-confirm" className="mb-1.5 block text-sm font-semibold">
-                Confirm New Password
-              </label>
-              <Input
-                id="reset-confirm"
-                type="password"
-                autoComplete="new-password"
-                required
-                value={confirm}
-                onChange={(e) => setConfirm(e.target.value)}
-                className={inputClassName}
-                placeholder="Repeat the password"
-              />
-            </div>
-            {feedback}
-            <button type="submit" disabled={busy} className={primaryButton}>
-              {busy && <Loader2 size={16} className="animate-spin" aria-hidden />}
-              {busy ? 'Saving…' : 'Save password'}
-            </button>
-          </form>
-        )}
-      </GlassCard>
-    </div>
+      {step === 'reset' && (
+        <form onSubmit={onReset} className="grid gap-5">
+          <div>
+            <label htmlFor="reset-password" className="mb-1.5 block text-sm font-semibold">
+              New Password
+            </label>
+            <PasswordInput
+              id="reset-password"
+              autoComplete="new-password"
+              required
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              className={authInputClass}
+              placeholder="At least 8 characters"
+            />
+          </div>
+          <div>
+            <label htmlFor="reset-confirm" className="mb-1.5 block text-sm font-semibold">
+              Confirm New Password
+            </label>
+            <PasswordInput
+              id="reset-confirm"
+              autoComplete="new-password"
+              required
+              value={confirm}
+              onChange={(e) => setConfirm(e.target.value)}
+              className={authInputClass}
+              placeholder="Repeat the password"
+            />
+          </div>
+          {feedback}
+          <button type="submit" disabled={busy} className={authPrimaryButton} style={authPrimaryButtonStyle}>
+            {busy && <Loader2 size={16} className="animate-spin" aria-hidden />}
+            {busy ? 'Saving…' : 'Save password'}
+          </button>
+        </form>
+      )}
+    </AuthLayout>
   )
 }

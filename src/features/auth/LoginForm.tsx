@@ -1,22 +1,35 @@
 import { useState, type FormEvent } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
-import { Loader2 } from 'lucide-react'
+import { ArrowUpRight, Loader2 } from 'lucide-react'
 
-import { GlassCard } from '@/components/shared/GlassCard'
 import { Input } from '@/components/forms/controls'
 import { useAuth } from '@/lib/auth-context'
+import { AuthLayout, PasswordInput, type AuthTone } from './AuthLayout'
+import { authBlueButtonStyle, authInputClass, authPrimaryButton } from './authStyles'
 
 interface LoginFormProps {
   /** Where to send the user after a successful sign-in. */
   redirectTo: string
   title: string
   intro: string
+  /** Colour of the brand panel */
+  tone?: AuthTone
+  /** Highlighted line on the brand panel */
+  accent?: string
+  /** Paragraph on the brand panel */
+  description?: string
+  protectedNote?: string
 }
 
-const inputClassName =
-  'h-13 w-full rounded-xl border border-border bg-background px-4 text-sm text-foreground shadow-sm outline-none transition-all placeholder:text-muted-foreground/65 hover:border-primary/50 focus:border-primary focus:ring-4 focus:ring-primary/10 dark:border-white/15 dark:bg-white/[0.045] dark:text-white dark:placeholder:text-white/40 disabled:cursor-not-allowed disabled:opacity-60'
-
-export function LoginForm({ redirectTo, title, intro }: LoginFormProps) {
+export function LoginForm({
+  redirectTo,
+  title,
+  intro,
+  tone = 'blue',
+  accent = 'HQ Admin',
+  description = 'Sign in to oversee zones, delegates, payments and exports for ITPLC 2027.',
+  protectedNote = 'Protected administrative access',
+}: LoginFormProps) {
   const { session, loading, signIn } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
@@ -40,9 +53,7 @@ export function LoginForm({ redirectTo, title, intro }: LoginFormProps) {
       navigate(redirectTo, { replace: true })
     } catch (err) {
       const message =
-        err instanceof Error && err.message
-          ? err.message
-          : 'Sign in failed. Check your details and try again.'
+        err instanceof Error && err.message ? err.message : 'Sign in failed. Check your details and try again.'
       setError(message)
     } finally {
       setSubmitting(false)
@@ -50,63 +61,62 @@ export function LoginForm({ redirectTo, title, intro }: LoginFormProps) {
   }
 
   return (
-    <div className="flex min-h-svh items-center justify-center px-4 py-12">
-      <GlassCard className="w-full max-w-md rounded-3xl border border-border/70 bg-card p-7 shadow-xl dark:border-white/10 dark:bg-[#11141c] sm:p-9">
-        <h1 className="text-2xl font-bold tracking-tight">{title}</h1>
-        <p className="mt-2 text-sm leading-6 text-muted-foreground">{intro}</p>
+    <AuthLayout
+      flip
+      tone={tone}
+      accent={accent}
+      description={description}
+      title={title}
+      intro={intro}
+      protectedNote={protectedNote}
+    >
+      <form onSubmit={onSubmit} className="grid gap-5">
+        <div>
+          <label htmlFor="email" className="mb-1.5 block text-sm font-semibold">
+            Email address
+          </label>
+          <Input
+            id="email"
+            type="email"
+            autoComplete="email"
+            required
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            className={authInputClass}
+            placeholder="you@example.com"
+          />
+        </div>
 
-        <form onSubmit={onSubmit} className="mt-7 grid gap-5">
-          <div>
-            <label htmlFor="email" className="mb-1.5 block text-sm font-semibold">
-              Email
-            </label>
-            <Input
-              id="email"
-              type="email"
-              autoComplete="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className={inputClassName}
-              placeholder="you@example.com"
-            />
-          </div>
+        <div>
+          <label htmlFor="password" className="mb-1.5 block text-sm font-semibold">
+            Password
+          </label>
+          <PasswordInput
+            id="password"
+            autoComplete="current-password"
+            required
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            className={authInputClass}
+            placeholder="Your password"
+          />
+        </div>
 
-          <div>
-            <label htmlFor="password" className="mb-1.5 block text-sm font-semibold">
-              Password
-            </label>
-            <Input
-              id="password"
-              type="password"
-              autoComplete="current-password"
-              required
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className={inputClassName}
-              placeholder="Your password"
-            />
-          </div>
-
-          {error && (
-            <p
-              role="alert"
-              className="rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm font-medium text-destructive"
-            >
-              {error}
-            </p>
-          )}
-
-          <button
-            type="submit"
-            disabled={submitting}
-            className="mt-1 inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-primary px-6 font-display text-sm font-bold text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-60"
+        {error && (
+          <p
+            role="alert"
+            className="rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm font-medium text-destructive"
           >
-            {submitting && <Loader2 size={16} className="animate-spin" aria-hidden />}
-            {submitting ? 'Signing in…' : 'Sign in'}
-          </button>
-        </form>
-      </GlassCard>
-    </div>
+            {error}
+          </p>
+        )}
+
+        <button type="submit" disabled={submitting} className={authPrimaryButton} style={authBlueButtonStyle}>
+          {submitting ? <Loader2 size={16} className="animate-spin" aria-hidden /> : null}
+          {submitting ? 'Signing in…' : 'Sign in'}
+          {!submitting && <ArrowUpRight size={16} aria-hidden />}
+        </button>
+      </form>
+    </AuthLayout>
   )
 }
