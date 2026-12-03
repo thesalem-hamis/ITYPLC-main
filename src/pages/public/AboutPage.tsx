@@ -430,6 +430,7 @@
 // }
 
 
+
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
@@ -488,42 +489,46 @@ const feeCategories = [
     title: 'Zonal Managers',
     roles: [] as string[],
     fee: 25,
-    bg: BLUE, // Dark blue
+    bg: BLUE,
     fg: '#ffffff',
   },
   {
     title: 'LoveWorld Graduate Network Coordinators/Leaders',
     roles: [] as string[],
     fee: 25,
-    bg: PINK, // Dark pink
+    bg: PINK,
     fg: '#ffffff',
   },
   {
     title: 'InnerCity Minions for Youth Coordinators/Leaders',
     roles: [] as string[],
     fee: 25,
-    bg: NAVY, // Black
+    bg: NAVY,
     fg: '#ffffff',
   },
   {
     title: 'Teens/Youth Church Pastors & Coordinators',
     roles: [] as string[],
     fee: 20,
-    bg: YELLOW, // Yellow
+    bg: YELLOW,
     fg: NAVY,
   },
   {
     title: 'Club & Cell Leaders',
-    roles: ['TeeVo Club Presidents', 'Royalties Fellowship Leaders', 'Cell Leaders'],
+    roles: [
+      'TeeVo Club Presidents',
+      'Royalties Fellowship Leaders',
+      'Cell Leaders',
+    ],
     fee: 10,
-    bg: '#fbd3ea', // Light pink
+    bg: '#fbd3ea',
     fg: PINK,
   },
   {
     title: 'Nominated Delegates',
     roles: [] as string[],
     fee: 5,
-    bg: '#dbe1ff', // Light blue
+    bg: '#dbe1ff',
     fg: BLUE,
   },
 ]
@@ -555,7 +560,10 @@ const milestones = [
 /* Tri-colour bar echoing the handbook's corner decoration */
 function TriBar() {
   return (
-    <div aria-hidden className="mb-4 flex h-1.5 w-16 overflow-hidden rounded-full">
+    <div
+      aria-hidden
+      className="mb-4 flex h-1.5 w-16 overflow-hidden rounded-full"
+    >
       <span className="flex-1" style={{ backgroundColor: BLUE }} />
       <span className="flex-1" style={{ backgroundColor: PINK }} />
       <span className="flex-1" style={{ backgroundColor: YELLOW }} />
@@ -567,13 +575,22 @@ function SectionHeading({ children }: { children: ReactNode }) {
   return (
     <Reveal>
       <TriBar />
-      <h2 className="text-3xl font-extrabold tracking-tight text-primary uppercase sm:text-4xl">{children}</h2>
+      <h2 className="text-3xl font-extrabold tracking-tight text-primary uppercase sm:text-4xl">
+        {children}
+      </h2>
     </Reveal>
   )
 }
 
-function NumberBadge({ index, size = 'md' }: { index: number; size?: 'md' | 'lg' }) {
+function NumberBadge({
+  index,
+  size = 'md',
+}: {
+  index: number
+  size?: 'md' | 'lg'
+}) {
   const c = cycle[index % cycle.length]
+
   return (
     <span
       aria-hidden
@@ -592,8 +609,7 @@ function NumberBadge({ index, size = 'md' }: { index: number; size?: 'md' | 'lg'
  * - Nothing downloads until the player is near the screen.
  * - It tries to play WITH sound when it scrolls into view.
  * - Browsers often block autoplay with sound until the visitor has interacted
- *   with the page. If that happens it falls back to muted autoplay, and the
- *   visitor can unmute with the player controls.
+ *   with the page. If that happens it falls back to muted autoplay.
  * - It pauses when scrolled away and resumes when it comes back.
  */
 function LazyVideo({ src }: { src: string }) {
@@ -606,8 +622,8 @@ function LazyVideo({ src }: { src: string }) {
     if (!video) return
 
     video.muted = false
+
     video.play().catch(() => {
-      // Sound was blocked by the browser, so fall back to muted autoplay
       video.muted = true
       video.play().catch(() => {})
     })
@@ -630,10 +646,10 @@ function LazyVideo({ src }: { src: string }) {
     )
 
     observer.observe(el)
+
     return () => observer.disconnect()
   }, [])
 
-  // First time the video element exists, start it
   useEffect(() => {
     if (inView) tryPlay()
   }, [inView])
@@ -659,19 +675,32 @@ function LazyVideo({ src }: { src: string }) {
 }
 
 /* Plain glass card for the video */
-function GlassVideoCard({ children, caption }: { children: ReactNode; caption: string }) {
+function GlassVideoCard({
+  children,
+  caption,
+}: {
+  children: ReactNode
+  caption: string
+}) {
   return (
     <div className="relative mx-auto w-full max-w-xl">
       <div className="relative overflow-hidden rounded-3xl border border-border bg-card/60 p-3 shadow-xl shadow-foreground/10 backdrop-blur-xl sm:p-4">
-        <div aria-hidden className="mb-3 flex h-1.5 w-14 overflow-hidden rounded-full">
+        <div
+          aria-hidden
+          className="mb-3 flex h-1.5 w-14 overflow-hidden rounded-full"
+        >
           <span className="flex-1" style={{ backgroundColor: BLUE }} />
           <span className="flex-1" style={{ backgroundColor: PINK }} />
           <span className="flex-1" style={{ backgroundColor: YELLOW }} />
         </div>
 
-        <div className="overflow-hidden rounded-2xl border border-border">{children}</div>
+        <div className="overflow-hidden rounded-2xl border border-border">
+          {children}
+        </div>
 
-        <p className="mt-3 px-1 text-center text-sm text-muted-foreground">{caption}</p>
+        <p className="mt-3 px-1 text-center text-sm text-muted-foreground">
+          {caption}
+        </p>
       </div>
     </div>
   )
@@ -689,10 +718,12 @@ export default function AboutPage() {
       {/* Intro */}
       <PageContainer className="py-14 sm:py-20">
         <Reveal>
-          <p className="max-w-3xl text-lg text-muted-foreground sm:text-xl mt-[-50px]">
-            With a consciousness of the Lord’s soon return, this edition highlights the strategic place of Teenagers and
-            Youth in God’s Kingdom agenda: winning souls, establishing young people from different walks of life in the
-            Word and taking the Gospel to their generation.
+          <p className="mt-[-50px] max-w-3xl text-lg text-muted-foreground sm:text-xl">
+            With a consciousness of the Lord’s soon return, this edition
+            highlights the strategic place of Teenagers and Youth in God’s
+            Kingdom agenda: winning souls, establishing young people from
+            different walks of life in the Word and taking the Gospel to
+            their generation.
           </p>
         </Reveal>
       </PageContainer>
@@ -701,25 +732,33 @@ export default function AboutPage() {
       <section className="border-y border-border bg-muted/50">
         <PageContainer className="grid gap-10 py-14 sm:py-20 lg:grid-cols-[1fr_1.4fr] lg:gap-16">
           <SectionHeading>What is ITYPLC?</SectionHeading>
-          <Reveal delay={150} className="space-y-5 text-lg text-muted-foreground">
+
+          <Reveal
+            delay={150}
+            className="space-y-5 text-lg text-muted-foreground"
+          >
             <p>
               The{' '}
               <strong className="text-foreground">
-                International Teens, Youth Pastors &amp; Leaders Conference (ITYPLC) with Pastor Chris
+                International Teens, Youth Pastors &amp; Leaders Conference
+                (ITYPLC) with Pastor Chris
               </strong>{' '}
-              is a global gathering of pastors, leaders, Teenagers and Youth for the teaching of God’s Word, ministry
-              training and impartation.
+              is a global gathering of pastors, leaders, Teenagers and Youth
+              for the teaching of God’s Word, ministry training and
+              impartation.
             </p>
+
             <p>
-              The conference equips participants with spiritual understanding, practical ministry strategies and renewed
-              commitment to reach, disciple and raise Teenagers and Youth for effective participation in the end-time
-              harvest.
+              The conference equips participants with spiritual
+              understanding, practical ministry strategies and renewed
+              commitment to reach, disciple and raise Teenagers and Youth
+              for effective participation in the end-time harvest.
             </p>
           </Reveal>
         </PageContainer>
       </section>
 
-      {/* About video: small, centered, in a glass card, just before "What to expect" */}
+      {/* About video */}
       <PageContainer className="pt-14 sm:pt-20">
         <Reveal>
           <GlassVideoCard caption="Watch: a glimpse of what awaits you at ITPLC 2027.">
@@ -731,6 +770,7 @@ export default function AboutPage() {
       {/* What to expect */}
       <PageContainer className="py-14 sm:py-20">
         <SectionHeading>What to expect</SectionHeading>
+
         <ol className="mt-10 grid gap-5">
           {expectations.map((item, index) => (
             <Reveal
@@ -740,35 +780,45 @@ export default function AboutPage() {
               className="flex flex-col gap-5 rounded-3xl border border-border bg-card p-6 text-card-foreground sm:flex-row sm:items-start sm:p-8"
             >
               <NumberBadge index={index} size="lg" />
+
               <div>
                 <h3 className="text-xl font-extrabold tracking-tight text-primary uppercase sm:text-2xl">
                   {item.title}
                 </h3>
-                <p className="mt-3 max-w-3xl text-muted-foreground">{item.body}</p>
+
+                <p className="mt-3 max-w-3xl text-muted-foreground">
+                  {item.body}
+                </p>
               </div>
             </Reveal>
           ))}
         </ol>
       </PageContainer>
 
-      {/* Handbook download (gated behind registration) */}
+      {/* Handbook download */}
       <HandbookDownload />
 
       {/* Who should attend */}
       <section className="border-y border-border bg-muted/50">
         <PageContainer className="py-14 sm:py-20">
           <SectionHeading>Who should attend?</SectionHeading>
+
           <Reveal delay={100}>
             <p className="mt-6 max-w-3xl text-lg text-muted-foreground">
-              ITYPLC 2027 is for all pastors, zonal managers, coordinators and leaders serving in the LoveWorld Ministry
-              of Teens and Youth, alongside delegates nominated by their Church or Zonal leadership.
+              ITYPLC 2027 is for all pastors, zonal managers, coordinators
+              and leaders serving in the LoveWorld Ministry of Teens and
+              Youth, alongside delegates nominated by their Church or Zonal
+              leadership.
             </p>
           </Reveal>
 
           <div className="mt-10 grid gap-8 lg:grid-cols-[1fr_1.4fr]">
             {/* Age groups */}
             <div>
-              <h3 className="font-display text-sm font-bold tracking-wider text-primary uppercase">Age groups</h3>
+              <h3 className="font-display text-sm font-bold tracking-wider text-primary uppercase">
+                Age groups
+              </h3>
+
               <ul className="mt-4 grid gap-3">
                 {ageGroups.map((group, index) => (
                   <Reveal
@@ -778,7 +828,8 @@ export default function AboutPage() {
                     className="flex items-center gap-4 rounded-2xl border border-border bg-card px-5 py-4"
                   >
                     <NumberBadge index={index} />
-                    <div>
+
+                    <div className="min-w-0">
                       <p className="font-bold">{group.label}</p>
                       <p className="text-muted-foreground">{group.range}</p>
                     </div>
@@ -787,27 +838,36 @@ export default function AboutPage() {
               </ul>
             </div>
 
-            {/* Participation categories: handbook table style */}
-            <div>
+            {/* Participation categories */}
+            <div className="min-w-0">
               <h3 className="font-display text-sm font-bold tracking-wider text-primary uppercase">
                 Participation categories
               </h3>
+
               <div className="mt-4 overflow-hidden rounded-2xl border border-border bg-card">
                 <div className="bg-primary px-5 py-3 text-sm font-bold tracking-wider text-primary-foreground uppercase">
                   Category
                 </div>
+
                 <ul className="divide-y divide-border">
                   {categories.map((category) => (
-                    <li key={category} className="px-5 py-3 font-semibold">
+                    <li
+                      key={category}
+                      className="break-words px-5 py-3 font-semibold"
+                    >
                       {category}
                     </li>
                   ))}
+
                   <li className="px-5 py-3">
-                    <span className="font-semibold">Nominated Delegates</span>
+                    <span className="font-semibold">
+                      Nominated Delegates
+                    </span>
+
                     <span className="text-muted-foreground">
                       {' '}
-                      — Teenagers and Youth selected by their Church or Zonal leadership to participate in the
-                      conference.
+                      — Teenagers and Youth selected by their Church or
+                      Zonal leadership to participate in the conference.
                     </span>
                   </li>
                 </ul>
@@ -817,58 +877,104 @@ export default function AboutPage() {
         </PageContainer>
       </section>
 
-      {/* Registration fee */}
-      <PageContainer className="py-14 sm:py-20">
-        <SectionHeading>Registration categories for ITYPLC January 2027</SectionHeading>
+      {/* Registration categories */}
+      <PageContainer className="py-12 sm:py-20">
+        <Reveal>
+          <TriBar />
 
-        <ul className="mt-10 grid gap-5 md:grid-cols-2">
+          <h2 className="max-w-4xl text-2xl leading-tight font-extrabold tracking-tight text-primary uppercase sm:text-4xl">
+            Registration categories for ITYPLC January 2027
+          </h2>
+        </Reveal>
+
+        <ul className="mt-8 grid grid-cols-1 gap-4 sm:mt-10 sm:gap-5 md:grid-cols-2">
           {feeCategories.map((item, index) => (
-            <Reveal as="li" key={item.title} delay={index * 120}>
-              <div className="relative flex min-h-44 overflow-hidden rounded-2xl border border-border bg-card shadow-md shadow-foreground/5">
-                {/* Stub: the fee */}
+            <Reveal
+              as="li"
+              key={item.title}
+              delay={index * 120}
+              className="min-w-0"
+            >
+              <div className="relative flex min-h-36 w-full min-w-0 overflow-hidden rounded-2xl border border-border bg-card shadow-md shadow-foreground/5 sm:min-h-44">
+
+                {/* Fee stub */}
                 <div
-                  className="flex w-28 shrink-0 flex-col items-center justify-center px-2 text-center sm:w-36"
-                  style={{ backgroundColor: item.bg, color: item.fg }}
+                  className="flex w-24 shrink-0 flex-col items-center justify-center px-2 py-5 text-center sm:w-36"
+                  style={{
+                    backgroundColor: item.bg,
+                    color: item.fg,
+                  }}
                 >
-                  <span className="font-display text-6xl leading-none font-extrabold tracking-tight sm:text-7xl">
+                  <span className="font-display text-5xl leading-none font-extrabold tracking-tight sm:text-7xl">
                     {item.fee}
                   </span>
-                  <span className="mt-2 text-xs font-bold tracking-widest uppercase">Espees</span>
+
+                  <span className="mt-2 text-[10px] font-bold tracking-widest uppercase sm:text-xs">
+                    Espees
+                  </span>
                 </div>
 
-                {/* Perforation + notches */}
-                <div aria-hidden className="w-0 border-l-2 border-dashed border-border" />
-                <span
+                {/* Perforation */}
+                <div
                   aria-hidden
-                  className="absolute -top-3 left-28 size-6 -translate-x-1/2 rounded-full border border-border bg-background sm:left-36"
+                  className="w-0 shrink-0 border-l-2 border-dashed border-border"
                 />
+
+                {/* Ticket notches */}
                 <span
                   aria-hidden
-                  className="absolute -bottom-3 left-28 size-6 -translate-x-1/2 rounded-full border border-border bg-background sm:left-36"
+                  className="absolute -top-3 left-24 size-6 -translate-x-1/2 rounded-full border border-border bg-background sm:left-36"
+                />
+
+                <span
+                  aria-hidden
+                  className="absolute -bottom-3 left-24 size-6 -translate-x-1/2 rounded-full border border-border bg-background sm:left-36"
                 />
 
                 {/* Ticket body */}
-                <div className="flex flex-1 flex-col justify-between gap-4 p-5 sm:p-6">
-                  <div>
-                    <p className="text-xs font-bold tracking-widest text-muted-foreground uppercase">ITYPLC 2027</p>
-                    <h3 className="mt-2 text-lg leading-snug font-extrabold text-primary uppercase">{item.title}</h3>
-                    {item.roles.length > 0 ? (
-                      <ul className="mt-2 space-y-0.5 text-sm font-semibold text-muted-foreground">
+                <div className="flex min-w-0 flex-1 flex-col justify-between gap-5 p-3.5 sm:p-6">
+                  <div className="min-w-0">
+                    <p className="text-[10px] font-bold tracking-widest text-muted-foreground uppercase sm:text-xs">
+                      ITYPLC 2027
+                    </p>
+
+                    <h3 className="mt-2 text-base leading-snug font-extrabold text-primary uppercase break-words sm:text-lg">
+                      {item.title}
+                    </h3>
+
+                    {item.roles.length > 0 && (
+                      <ul className="mt-2 space-y-1 text-xs leading-relaxed font-semibold text-muted-foreground sm:text-sm">
                         {item.roles.map((role) => (
-                          <li key={role}>• {role}</li>
+                          <li key={role} className="break-words">
+                            • {role}
+                          </li>
                         ))}
                       </ul>
-                    ) : null}
+                    )}
                   </div>
 
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="text-xs font-bold tracking-widest text-muted-foreground uppercase">
+                  {/* Registration fee footer */}
+                  <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+                    <span className="text-[9px] font-bold tracking-widest text-muted-foreground uppercase sm:text-xs">
                       Registration Fee
                     </span>
-                    <span aria-hidden className="flex h-1.5 w-12 overflow-hidden rounded-full">
-                      <span className="flex-1" style={{ backgroundColor: BLUE }} />
-                      <span className="flex-1" style={{ backgroundColor: PINK }} />
-                      <span className="flex-1" style={{ backgroundColor: YELLOW }} />
+
+                    <span
+                      aria-hidden
+                      className="flex h-1.5 w-10 shrink-0 overflow-hidden rounded-full sm:w-12"
+                    >
+                      <span
+                        className="flex-1"
+                        style={{ backgroundColor: BLUE }}
+                      />
+                      <span
+                        className="flex-1"
+                        style={{ backgroundColor: PINK }}
+                      />
+                      <span
+                        className="flex-1"
+                        style={{ backgroundColor: YELLOW }}
+                      />
                     </span>
                   </div>
                 </div>
@@ -882,19 +988,25 @@ export default function AboutPage() {
       <PageContainer className="grid gap-10 py-14 sm:py-20 lg:grid-cols-[1fr_1.4fr] lg:gap-16">
         <div>
           <SectionHeading>The journey so far</SectionHeading>
+
           <Reveal delay={100}>
             <p className="mt-4 font-display text-lg font-bold">
               From the Inaugural Gathering to a Landmark 10th Edition
             </p>
+
             <div className="mt-5 space-y-4 text-muted-foreground">
               <p>
-                Since its inaugural edition in 2018, the International Teens Pastors &amp; Leaders Conference with
-                Pastor Chris has provided a platform for spiritual impartation, leadership development and ministry
-                training.
+                Since its inaugural edition in 2018, the International Teens
+                Pastors &amp; Leaders Conference with Pastor Chris has
+                provided a platform for spiritual impartation, leadership
+                development and ministry training.
               </p>
+
               <p>
-                Through the years, the conference has advanced in step with the ministry’s direction and agenda,
-                inspiring greater commitment to the Word, soul winning and effective leadership.
+                Through the years, the conference has advanced in step with
+                the ministry’s direction and agenda, inspiring greater
+                commitment to the Word, soul winning and effective
+                leadership.
               </p>
             </div>
           </Reveal>
@@ -902,19 +1014,34 @@ export default function AboutPage() {
 
         <ol className="relative space-y-10 border-l border-border pl-8">
           {milestones.map((item, index) => (
-            <Reveal as="li" key={item.when} delay={index * 150} className="relative">
+            <Reveal
+              as="li"
+              key={item.when}
+              delay={index * 150}
+              className="relative"
+            >
               <span
                 aria-hidden
                 className="absolute top-1.5 -left-[39px] size-3 rounded-full"
                 style={{
-                  backgroundColor: item.current ? PINK : cycle[index % cycle.length].bg,
-                  boxShadow: item.current ? `0 0 0 4px ${PINK}33` : undefined,
+                  backgroundColor: item.current
+                    ? PINK
+                    : cycle[index % cycle.length].bg,
+                  boxShadow: item.current
+                    ? `0 0 0 4px ${PINK}33`
+                    : undefined,
                   opacity: item.current ? 1 : 0.6,
                 }}
               />
-              <p className="text-sm font-semibold text-primary">{item.when}</p>
+
+              <p className="text-sm font-semibold text-primary">
+                {item.when}
+              </p>
+
               <h3 className="mt-1 text-xl font-bold">{item.title}</h3>
+
               <p className="mt-2 text-muted-foreground">{item.body}</p>
+
               <p
                 className="mt-3 inline-block rounded-full px-4 py-1.5 text-sm font-bold"
                 style={{
@@ -932,10 +1059,19 @@ export default function AboutPage() {
       {/* CTA */}
       <PageContainer className="pb-16 sm:pb-24">
         <Reveal className="rounded-3xl bg-primary p-8 text-primary-foreground sm:p-12">
-          <div className="mb-6 flex h-1.5 w-20 overflow-hidden rounded-full" aria-hidden>
+          <div
+            className="mb-6 flex h-1.5 w-20 overflow-hidden rounded-full"
+            aria-hidden
+          >
             <span className="flex-1 bg-white/60" />
-            <span className="flex-1" style={{ backgroundColor: PINK }} />
-            <span className="flex-1" style={{ backgroundColor: YELLOW }} />
+            <span
+              className="flex-1"
+              style={{ backgroundColor: PINK }}
+            />
+            <span
+              className="flex-1"
+              style={{ backgroundColor: YELLOW }}
+            />
           </div>
 
           <div className="flex flex-col items-start justify-between gap-8 lg:flex-row lg:items-end">
@@ -943,11 +1079,18 @@ export default function AboutPage() {
               <h2 className="text-3xl font-extrabold tracking-tight uppercase sm:text-4xl">
                 Be part of the landmark 10th edition
               </h2>
+
               <p className="mt-4 text-lg text-primary-foreground/85">
-                Join pastors, leaders, Teenagers and Youth from around the world for ITPLC 2027 with Pastor Chris. Be
-                equipped through the Word, training and impartation for greater effectiveness in the end-time harvest.
+                Join pastors, leaders, Teenagers and Youth from around the
+                world for ITPLC 2027 with Pastor Chris. Be equipped through
+                the Word, training and impartation for greater
+                effectiveness in the end-time harvest.
               </p>
-              <p className="mt-5 font-display text-lg font-bold" style={{ color: YELLOW }}>
+
+              <p
+                className="mt-5 font-display text-lg font-bold"
+                style={{ color: YELLOW }}
+              >
                 7–10 January 2027 | LoveWorld City, Asese, Nigeria
               </p>
             </div>
@@ -957,6 +1100,7 @@ export default function AboutPage() {
               className="group inline-flex h-12 shrink-0 items-center gap-2 rounded-full bg-white px-6 font-display text-sm font-bold text-[#14172b] uppercase transition-colors duration-300 hover:bg-[#14172b] hover:text-white"
             >
               Register now
+
               <ArrowUpRight
                 size={16}
                 className="transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5"
