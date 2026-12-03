@@ -7,6 +7,7 @@ export const paths = {
     faqs: '/faqs',
     contact: '/contact',
     register: '/register',
+    ticket: '/ticket/:token',
   },
   admin: {
     login: '/admin/login',

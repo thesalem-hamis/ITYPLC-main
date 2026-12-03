@@ -154,6 +154,8 @@ export type Database = {
           zone_id: string
           registration_status: Database['public']['Enums']['registration_status']
           payment_status: Database['public']['Enums']['payment_status']
+          payment_submission_id: string | null
+          payment_confirmed_at: string | null
           registration_source: Database['public']['Enums']['registration_source']
           email: string | null
           phone: string | null
@@ -175,6 +177,8 @@ export type Database = {
           zone_id: string
           registration_status?: Database['public']['Enums']['registration_status']
           payment_status?: Database['public']['Enums']['payment_status']
+          payment_submission_id?: string | null
+          payment_confirmed_at?: string | null
           registration_source: Database['public']['Enums']['registration_source']
           email?: string | null
           phone?: string | null
@@ -196,6 +200,8 @@ export type Database = {
           zone_id?: string
           registration_status?: Database['public']['Enums']['registration_status']
           payment_status?: Database['public']['Enums']['payment_status']
+          payment_submission_id?: string | null
+          payment_confirmed_at?: string | null
           registration_source?: Database['public']['Enums']['registration_source']
           email?: string | null
           phone?: string | null
@@ -212,6 +218,158 @@ export type Database = {
             columns: ['zone_id']
             isOneToOne: false
             referencedRelation: 'zones'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'registrations_payment_submission_id_fkey'
+            columns: ['payment_submission_id']
+            isOneToOne: false
+            referencedRelation: 'payment_submissions'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+      payment_submissions: {
+        Row: {
+          id: string
+          zone_id: string
+          submitted_by: string
+          status: 'pending' | 'confirmed'
+          expected_amount: number
+          amount_received: number
+          reference: string | null
+          evidence_path: string
+          correction_note: string | null
+          correction_requested_at: string | null
+          confirmed_by: string | null
+          confirmed_at: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          zone_id: string
+          submitted_by: string
+          status?: 'pending' | 'confirmed'
+          expected_amount?: number
+          amount_received: number
+          reference?: string | null
+          evidence_path: string
+          correction_note?: string | null
+          correction_requested_at?: string | null
+          confirmed_by?: string | null
+          confirmed_at?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          zone_id?: string
+          submitted_by?: string
+          status?: 'pending' | 'confirmed'
+          expected_amount?: number
+          amount_received?: number
+          reference?: string | null
+          evidence_path?: string
+          correction_note?: string | null
+          correction_requested_at?: string | null
+          confirmed_by?: string | null
+          confirmed_at?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'payment_submissions_zone_id_fkey'
+            columns: ['zone_id']
+            isOneToOne: false
+            referencedRelation: 'zones'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+      payment_submission_participants: {
+        Row: {
+          id: string
+          submission_id: string
+          registration_id: string
+          fee_amount: number
+          is_active: boolean
+          submitted_email_sent_at: string | null
+          submitted_email_error: string | null
+          confirmed_email_sent_at: string | null
+          confirmed_email_error: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          submission_id: string
+          registration_id: string
+          fee_amount: number
+          is_active?: boolean
+          submitted_email_sent_at?: string | null
+          submitted_email_error?: string | null
+          confirmed_email_sent_at?: string | null
+          confirmed_email_error?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          submission_id?: string
+          registration_id?: string
+          fee_amount?: number
+          is_active?: boolean
+          submitted_email_sent_at?: string | null
+          submitted_email_error?: string | null
+          confirmed_email_sent_at?: string | null
+          confirmed_email_error?: string | null
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'payment_submission_participants_submission_id_fkey'
+            columns: ['submission_id']
+            isOneToOne: false
+            referencedRelation: 'payment_submissions'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'payment_submission_participants_registration_id_fkey'
+            columns: ['registration_id']
+            isOneToOne: false
+            referencedRelation: 'registrations'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+      registration_tickets: {
+        Row: {
+          registration_id: string
+          ticket_token: string
+          issued_at: string
+          email_sent_at: string | null
+          email_error: string | null
+        }
+        Insert: {
+          registration_id: string
+          ticket_token?: string
+          issued_at?: string
+          email_sent_at?: string | null
+          email_error?: string | null
+        }
+        Update: {
+          registration_id?: string
+          ticket_token?: string
+          issued_at?: string
+          email_sent_at?: string | null
+          email_error?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'registration_tickets_registration_id_fkey'
+            columns: ['registration_id']
+            isOneToOne: true
+            referencedRelation: 'registrations'
             referencedColumns: ['id']
           },
         ]
@@ -319,6 +477,37 @@ export type Database = {
           p_rows_skipped: number
         }
         Returns: { batch_id: string; rows_imported: number }[]
+      }
+      registration_fee: {
+        Args: { p_designation: string }
+        Returns: number | null
+      }
+      submit_zone_payment_batch: {
+        Args: {
+          p_actor_id: string
+          p_registration_ids: string[]
+          p_amount_received: number
+          p_reference: string | null
+          p_evidence_path: string
+          p_submission_id?: string | null
+        }
+        Returns: { submission_id: string; expected_amount: number; participant_count: number }[]
+      }
+      request_payment_correction: {
+        Args: { p_actor_id: string; p_submission_id: string; p_reason: string }
+        Returns: undefined
+      }
+      confirm_payment_submission: {
+        Args: { p_actor_id: string; p_submission_id: string; p_evidence_verified: boolean }
+        Returns: {
+          registration_id: string
+          ticket_token: string
+          email: string | null
+          first_name: string
+          surname: string
+          title: string | null
+          zone_name: string
+        }[]
       }
       claim_zone: {
         Args: { p_zone_id: string; p_auth_user_id: string; p_email: string; p_display_name?: string | null }

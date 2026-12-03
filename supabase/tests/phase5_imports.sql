@@ -65,7 +65,8 @@ reset role;
 
 select pg_temp.expect_count($$select 1 from public.registrations where registration_source = 'zone_bulk_upload' and zone_id = $$ || :za, 2, 'both rows saved as zone_bulk_upload in the admin''s zone');
 select pg_temp.expect_count($$select 1 from public.registrations where zone_id = $$ || :zb, 0, 'a zone_id inside the file is ignored (nothing lands in another zone)');
-select pg_temp.expect_count($$select 1 from public.registrations where kingschat_username = 'adaobi' and first_name = 'Ada' and payment_status = 'paid'$$, 1, 'names trimmed, @ stripped, paid recorded');
+select pg_temp.expect_count($$select 1 from public.registrations where kingschat_username = 'adaobi' and first_name = 'Ada' and payment_status = 'unpaid'$$, 1, 'names trimmed, @ stripped, and imports remain unconfirmed');
+select pg_temp.expect_count($$select 1 from public.import_rows where first_name = 'Ada' and payment_status = 'paid'$$, 1, 'zone-reported payment is retained in the import audit');
 select pg_temp.expect_count($$select 1 from public.import_batches where zone_id = $$ || :za || $$ and actor_id = '00000000-0000-0000-0000-0000000000b1' and file_name = 'zone-a.csv' and total_rows = 5 and valid_rows = 2 and error_rows = 2 and imported_rows = 2$$, 1, 'batch records zone, actor, file and counts');
 select pg_temp.expect_count($$select 1 from public.import_rows where batch_id in (select id from public.import_batches where zone_id = $$ || :za) and status = 'imported'$$, 2, 'every imported row is recorded against its batch');
 select pg_temp.expect_count($$select 1 from public.audit_logs where action = 'import.completed' and entity_type = 'import_batch' and actor_id = '00000000-0000-0000-0000-0000000000b1'$$, 1, 'import itself is audited');
@@ -96,9 +97,9 @@ reset role;
 -- Zone admins can manage their own registrations, not another zone's --------------
 set local role authenticated;
 select pg_temp.act_as('00000000-0000-0000-0000-0000000000b1');
-select pg_temp.expect_updated($$update public.registrations set payment_status = 'paid' where first_name = 'Ben'$$, 1, 'zone admin can mark their own participant paid');
+select pg_temp.expect_fail($$update public.registrations set payment_status = 'paid' where first_name = 'Ben'$$, 'zone admin cannot confirm payment directly');
 select pg_temp.act_as('00000000-0000-0000-0000-0000000000b2');
-select pg_temp.expect_updated($$update public.registrations set payment_status = 'refunded' where first_name = 'Ada'$$, 0, 'another zone cannot change this zone''s registrations');
+select pg_temp.expect_fail($$update public.registrations set payment_status = 'refunded' where first_name = 'Ada'$$, 'another zone cannot change this zone''s registrations');
 reset role;
 
 -- Audit history cannot be rewritten by clients ------------------------------------------

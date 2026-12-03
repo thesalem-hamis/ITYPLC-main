@@ -2,6 +2,63 @@
 
 import { createClient } from "npm:@supabase/supabase-js@2";
 
+async function sendBrevo(
+  to: { email: string; name?: string }[],
+  subject: string,
+  html: string,
+  text: string,
+): Promise<{ ok: boolean; error?: string }> {
+  const apiKey = Deno.env.get("BREVO_API_KEY")?.trim();
+  const senderEmail = Deno.env.get("BREVO_SENDER_EMAIL")?.trim();
+  const senderName = Deno.env.get("BREVO_SENDER_NAME")?.trim() || "ITPLC 2027";
+
+  if (!apiKey || !senderEmail) {
+    const missing = [!apiKey && "BREVO_API_KEY", !senderEmail && "BREVO_SENDER_EMAIL"]
+      .filter(Boolean)
+      .join(", ");
+    console.error(`[brevo] Missing ${missing}`);
+    return { ok: false, error: `Email service not configured (missing ${missing}).` };
+  }
+
+  try {
+    const response = await fetch("https://api.brevo.com/v3/smtp/email", {
+      method: "POST",
+      headers: {
+        "api-key": apiKey,
+        "Content-Type": "application/json",
+        "Accept": "application/json",
+      },
+      body: JSON.stringify({
+        sender: { email: senderEmail, name: senderName },
+        to,
+        subject,
+        htmlContent: html,
+        textContent: text,
+        replyTo: { email: senderEmail, name: senderName },
+        tags: ["itplc-2027", "registration-confirmation"],
+      }),
+    });
+
+    if (!response.ok) {
+      const detail = await response.text().catch(() => "");
+      let message = detail.slice(0, 300);
+      try {
+        const parsed = JSON.parse(detail) as { message?: string; code?: string };
+        message = parsed.message || parsed.code || message;
+      } catch {
+        // Keep the bounded response body for diagnostics when Brevo returns non-JSON.
+      }
+      console.error(`[brevo] Failed (${response.status}): ${detail.slice(0, 400)}`);
+      return { ok: false, error: `Brevo ${response.status}: ${message}` };
+    }
+
+    return { ok: true };
+  } catch (error) {
+    console.error("[brevo] Network error:", error);
+    return { ok: false, error: "Could not reach the email service." };
+  }
+}
+
 // ------------------------------------------------------------------
 // Config
 // ------------------------------------------------------------------
@@ -20,9 +77,11 @@ const DESIGNATIONS = [
   "Group Pastor",
   "Teens Church Pastor",
   "Youth Church Pastor",
+  "Love World Graduate Network Coordinator/Leader",
+  "Inner City Missions for Youth Coordinator/Leader",
   "Teens Church Coordinator",
-  "Youth Church Coordinators",
-  "TeeVo Club Presidents",
+  "Youth Church Coordinator",
+  "TeeVo Club President",
   "TeeVo Club Leader/Executive",
   "Royalties Fellowship Leader",
   "Cell Leader",
@@ -268,6 +327,7 @@ function registrationConfirmationEmail(data: {
     "",
     "IMPORTANT REGISTRATION INFORMATION",
     "Please note that payment for your conference registration will be made through your Zone. Kindly liaise with your Zonal Manager for payment details and further instructions.",
+    "This email confirms receipt of your registration only; it does not confirm payment or issue a QR code. Your QR code will be sent after the Super Admin verifies and confirms the payment submitted by your Zone.",
     "",
     "We encourage you to begin preparing your heart through prayer and high expectations for all that the Spirit of God has in store for us.",
     "",
@@ -324,6 +384,7 @@ function registrationConfirmationEmail(data: {
 
             <p style="margin:0 0 8px;font-size:13px;color:#565b78;text-transform:uppercase;letter-spacing:0.06em;font-weight:bold;">Important Registration Information</p>
             <p style="margin:0 0 16px;font-size:16px;line-height:1.6;">Please note that payment for your conference registration will be made through your Zone. Kindly liaise with your Zonal Manager for payment details and further instructions.</p>
+            <p style="margin:0 0 16px;font-size:16px;line-height:1.6;"><strong>This email confirms receipt of your registration only.</strong> It does not confirm payment or issue a QR code. Your QR code will be sent after the Super Admin verifies and confirms the payment submitted by your Zone.</p>
 
             <p style="margin:0 0 16px;font-size:16px;line-height:1.6;">We encourage you to begin preparing your heart through prayer and high expectations for all that the Spirit of God has in store for us.</p>
 
@@ -353,62 +414,6 @@ function registrationConfirmationEmail(data: {
 </html>`;
 
   return { subject, text, html };
-}
-
-async function sendBrevo(
-  to: { email: string; name?: string }[],
-  subject: string,
-  html: string,
-  text: string,
-): Promise<{ ok: boolean; error?: string }> {
-  const apiKey = Deno.env.get("BREVO_API_KEY")?.trim();
-  const senderEmail = Deno.env.get("BREVO_SENDER_EMAIL")?.trim();
-  const senderName = Deno.env.get("BREVO_SENDER_NAME")?.trim() || "ITPLC 2027";
-
-  if (!apiKey || !senderEmail) {
-    const missing = [!apiKey && "BREVO_API_KEY", !senderEmail && "BREVO_SENDER_EMAIL"]
-      .filter(Boolean)
-      .join(", ");
-    console.error(`[brevo] Missing ${missing}`);
-    return { ok: false, error: `Email service not configured (missing ${missing}).` };
-  }
-
-  try {
-    const res = await fetch("https://api.brevo.com/v3/smtp/email", {
-      method: "POST",
-      headers: {
-        "api-key": apiKey,
-        "Content-Type": "application/json",
-        "Accept": "application/json",
-      },
-      body: JSON.stringify({
-        sender: { email: senderEmail, name: senderName },
-        to,
-        subject,
-        htmlContent: html,
-        textContent: text,
-        replyTo: { email: senderEmail, name: senderName },
-        tags: ["itplc-2027", "registration-confirmation"],
-      }),
-    });
-
-    if (!res.ok) {
-      const detail = await res.text().catch(() => "");
-      let message = detail.slice(0, 300);
-      try {
-        const parsed = JSON.parse(detail) as { message?: string; code?: string };
-        message = parsed.message || parsed.code || message;
-      } catch {
-        // keep raw
-      }
-      console.error(`[brevo] Failed (${res.status}): ${detail.slice(0, 400)}`);
-      return { ok: false, error: `Brevo ${res.status}: ${message}` };
-    }
-    return { ok: true };
-  } catch (err) {
-    console.error("[brevo] Network error:", err);
-    return { ok: false, error: "Could not reach the email service." };
-  }
 }
 
 // ------------------------------------------------------------------

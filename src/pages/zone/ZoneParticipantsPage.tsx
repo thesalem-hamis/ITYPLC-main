@@ -14,7 +14,7 @@ export default function ZoneParticipantsPage() {
         <div>
           <h1 className="text-2xl font-bold sm:text-3xl">Your Esteemed Delegates</h1>
           <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
-            Search, filter and review everyone in your zone. Payment happens outside this website, so mark a delegate as paid once your zone has received their payment.
+            Search, filter and review everyone in your zone. Submit participant payments with evidence from the Payments page; the Super Admin verifies them before they are confirmed.
           </p>
         </div>
 
@@ -36,8 +36,7 @@ export default function ZoneParticipantsPage() {
         </div>
       </header>
 
-      {/* withPaymentActions adds the Mark paid button to every row */}
-      <ParticipantsExplorer withPaymentActions />
+      <ParticipantsExplorer />
     </PageContainer>
   )
 }

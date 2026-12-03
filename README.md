@@ -11,6 +11,26 @@ Currently, two official plugins are available:
 
 The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
 
+## Staged payment workflow
+
+The payment workflow depends on the staged-payment migration and the `payment-workflow` Edge Function. Apply the migrations and deploy the functions before enabling the dashboards:
+
+```sh
+supabase db push
+supabase functions deploy register
+supabase functions deploy payment-workflow
+```
+
+Configure `SITE_URL`, `BREVO_API_KEY`, `BREVO_SENDER_EMAIL`, and optionally `BREVO_SENDER_NAME` as Supabase function secrets. The payment-evidence bucket is private and is created by the migration. Super Admin confirmation is the only workflow action that marks registrations paid and creates ticket tokens; the ticket page verifies an opaque token without exposing participant contact details.
+
+The fee mapping follows the published categories. Group Pastor is set to 20 Espees, grouped with pastors and coordinators.
+
+The staged workflow SQL checks can be run against a migrated test database with:
+
+```sh
+psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/staged_payments.sql
+```
+
 ## Expanding the ESLint configuration
 
 If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:

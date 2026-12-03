@@ -225,11 +225,9 @@
 // }
 
 
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import {
   ArrowUpDown,
-  BadgeCheck,
-  Check,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -248,19 +246,14 @@ import { useState, type ChangeEvent, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { paths } from '@/app/router/paths'
 import { BLUE, NAVY } from '@/features/auth/authStyles'
-import { COUNTS_QUERY_KEY } from '@/features/dashboard/api'
-import { setPaymentStatus } from '@/features/payments/api'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { cn } from '@/lib/utils'
-import type { PaymentStatus } from '@/types/domain'
 import { PAGE_SIZE, fetchParticipants, type ParticipantFilters } from './api'
 
 interface ParticipantsExplorerProps {
   defaultPayment?: ParticipantFilters['payment']
   /** Hide the payment filter so the list stays on defaultPayment (used by the Payments page). */
   lockPayment?: boolean
-  /** Show "Mark paid" buttons. */
-  withPaymentActions?: boolean
   showPageActions?: boolean
 }
 
@@ -284,37 +277,6 @@ function PaymentBadge({ status }: { status: string }) {
       <span aria-hidden className="size-1.5 rounded-full bg-current" />
       {paymentLabel(status)}
     </span>
-  )
-}
-
-interface MarkPaidButtonProps {
-  paid: boolean
-  busy: boolean
-  name: string
-  onClick: () => void
-  className?: string
-}
-
-/** Always green, but light: a soft tint to act, plain green text once it's done. */
-function MarkPaidButton({ paid, busy, name, onClick, className }: MarkPaidButtonProps) {
-  return (
-    <button
-      type="button"
-      disabled={busy || paid}
-      onClick={onClick}
-      aria-label={`${paid ? 'Paid' : 'Mark paid'}: ${name}`}
-      className={cn(
-        'inline-flex items-center justify-center gap-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors',
-        focusRing,
-        paid
-          ? 'text-emerald-700 disabled:cursor-default'
-          : 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-600/20 ring-inset hover:bg-emerald-100 disabled:opacity-60',
-        className,
-      )}
-    >
-      {paid ? <BadgeCheck aria-hidden className="size-3.5" /> : <Check aria-hidden className="size-3.5" />}
-      {paid ? 'Paid' : 'Mark paid'}
-    </button>
   )
 }
 
@@ -365,7 +327,7 @@ function Bone({ className = '', step = 0 }: { className?: string; step?: number 
 }
 
 /** Loading placeholder with the same two layouts as the real list: cards below xl, a table from xl up. */
-function DelegatesSkeleton({ withActions }: { withActions: boolean }) {
+function DelegatesSkeleton() {
   const rows = Array.from({ length: SKELETON_ROWS }, (_, i) => i)
 
   return (
@@ -388,7 +350,6 @@ function DelegatesSkeleton({ withActions }: { withActions: boolean }) {
                 </div>
               ))}
             </div>
-            {withActions ? <Bone className="h-9 w-full rounded-full" step={i + 2} /> : null}
           </li>
         ))}
       </ul>
@@ -403,7 +364,6 @@ function DelegatesSkeleton({ withActions }: { withActions: boolean }) {
                   {heading}
                 </th>
               ))}
-              {withActions ? <th scope="col" className="px-4 py-2.5" /> : null}
             </tr>
           </thead>
           <tbody className="divide-y divide-border">
@@ -425,11 +385,6 @@ function DelegatesSkeleton({ withActions }: { withActions: boolean }) {
                 <td className="px-4 py-3.5">
                   <Bone className="h-5 w-16 rounded-full" step={i + 2} />
                 </td>
-                {withActions ? (
-                  <td className="px-4 py-3.5">
-                    <Bone className="ml-auto h-7 w-24 rounded-full" step={i + 3} />
-                  </td>
-                ) : null}
               </tr>
             ))}
           </tbody>
@@ -441,25 +396,17 @@ function DelegatesSkeleton({ withActions }: { withActions: boolean }) {
 
 const pageButton = cn(pill, 'inline-flex h-9 items-center justify-center gap-1 px-3.5 text-sm font-medium transition-colors hover:bg-white disabled:opacity-50 max-sm:flex-1', focusRing)
 
-export function ParticipantsExplorer({ defaultPayment = 'all', lockPayment = false, withPaymentActions = false, showPageActions = false }: ParticipantsExplorerProps) {
+export function ParticipantsExplorer({ defaultPayment = 'all', lockPayment = false, showPageActions = false }: ParticipantsExplorerProps) {
   const [search, setSearch] = useState('')
   const [payment, setPayment] = useState<ParticipantFilters['payment']>(defaultPayment)
   const [source, setSource] = useState<ParticipantFilters['source']>('all')
   const [sort, setSort] = useState<ParticipantFilters['sort']>('newest')
   const [page, setPage] = useState(0)
   const debouncedSearch = useDebouncedValue(search)
-  const queryClient = useQueryClient()
 
   // The registration-status filter was removed from the UI, so the list always includes every status.
   const filters: ParticipantFilters = { search: debouncedSearch, payment, source, status: 'all', sort, page }
   const list = useQuery({ queryKey: ['participants', filters], queryFn: () => fetchParticipants(filters), placeholderData: keepPreviousData })
-
-  const change = useMutation({
-    mutationFn: ({ id, status }: { id: string; status: PaymentStatus }) => setPaymentStatus(id, status),
-    onSuccess: async () => {
-      await Promise.all([queryClient.invalidateQueries({ queryKey: ['participants'] }), queryClient.invalidateQueries({ queryKey: COUNTS_QUERY_KEY })])
-    },
-  })
 
   const total = list.data?.total ?? 0
   const firstShown = total === 0 ? 0 : page * PAGE_SIZE + 1
@@ -478,7 +425,7 @@ export function ParticipantsExplorer({ defaultPayment = 'all', lockPayment = fal
   const emptyText = filtered
     ? 'Nothing matches your search or filters. Try a different name, or clear the filters to see everyone.'
     : lockPayment
-      ? 'Delegates you mark as paid will show up here.'
+      ? 'Participants confirmed by the Super Admin will show up here.'
       : 'Delegates who register in your zone will show up here.'
 
   return (
@@ -576,12 +523,6 @@ export function ParticipantsExplorer({ defaultPayment = 'all', lockPayment = fal
         </FilterSelect>
       </div>
 
-      {change.isError ? (
-        <p role="alert" className="rounded-2xl border border-destructive/30 bg-destructive/5 px-4 py-2.5 text-sm font-medium text-destructive">
-          The payment status could not be changed. Please try again.
-        </p>
-      ) : null}
-
       {/* Table card */}
       <div
         aria-busy={list.isFetching}
@@ -603,7 +544,7 @@ export function ParticipantsExplorer({ defaultPayment = 'all', lockPayment = fal
             </button>
           </p>
         ) : null}
-        {list.isPending ? <DelegatesSkeleton withActions={withPaymentActions} /> : null}
+        {list.isPending ? <DelegatesSkeleton /> : null}
 
         {list.data && rows.length === 0 ? (
           <div className="grid justify-items-center gap-4 px-6 py-14 text-center">
@@ -676,15 +617,6 @@ export function ParticipantsExplorer({ defaultPayment = 'all', lockPayment = fal
                     </div>
                   </dl>
 
-                  {withPaymentActions ? (
-                    <MarkPaidButton
-                      paid={row.payment_status === 'paid'}
-                      busy={change.isPending}
-                      name={`${row.first_name} ${row.surname}`}
-                      onClick={() => change.mutate({ id: row.id, status: 'paid' })}
-                      className="h-9 w-full"
-                    />
-                  ) : null}
                 </li>
               ))}
             </ul>
@@ -700,11 +632,6 @@ export function ParticipantsExplorer({ defaultPayment = 'all', lockPayment = fal
                         {heading}
                       </th>
                     ))}
-                    {withPaymentActions ? (
-                      <th scope="col" className="px-4 py-2.5">
-                        <span className="sr-only">Action</span>
-                      </th>
-                    ) : null}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
@@ -722,17 +649,6 @@ export function ParticipantsExplorer({ defaultPayment = 'all', lockPayment = fal
                       <td className="px-4 py-3">
                         <PaymentBadge status={row.payment_status} />
                       </td>
-                      {withPaymentActions ? (
-                        <td className="px-4 py-3 text-right">
-                          <MarkPaidButton
-                            paid={row.payment_status === 'paid'}
-                            busy={change.isPending}
-                            name={`${row.first_name} ${row.surname}`}
-                            onClick={() => change.mutate({ id: row.id, status: 'paid' })}
-                            className="h-7 px-3"
-                          />
-                        </td>
-                      ) : null}
                     </tr>
                   ))}
                 </tbody>

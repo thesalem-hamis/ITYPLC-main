@@ -23,6 +23,8 @@ export const DESIGNATIONS = [
   'Group Pastor',
   'Teens Church Pastor',
   'Youth Church Pastor',
+  'Love World Graduate Network Coordinator/Leader',
+  'Inner City Missions for Youth Coordinator/Leader',
   'Teens Church Coordinator',
   'Youth Church Coordinator',
   'TeeVo Club President',

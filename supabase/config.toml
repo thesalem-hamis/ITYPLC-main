@@ -45,6 +45,11 @@ verify_jwt = true
 [functions.register]
 verify_jwt = false
 
+# The public ticket-verification action uses a bearer ticket token; authenticated
+# payment-management actions validate the caller's JWT and app role internally.
+[functions.payment-workflow]
+verify_jwt = false
+
 # Handbook download: participants have no account, so a signed token (issued by
 # `register`) is the credential. No JWT required.
 [functions.handbook-download]

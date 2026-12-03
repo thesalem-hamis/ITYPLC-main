@@ -259,7 +259,7 @@ const steps: { title: string; body: string }[] = [
   },
   {
     title: 'Receive Your Conference QR Code',
-    body: 'Once your payment has been received and confirmed by the Ministry HQ, your conference QR code will be issued. Please save it for accreditation at the conference.',
+    body: 'Once your payment has been received and confirmed by the Super Admin, your conference QR code will be issued. Please save it for accreditation at the conference.',
   },
 ]
 

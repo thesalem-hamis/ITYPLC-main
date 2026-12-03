@@ -44,7 +44,7 @@ export function BooksPanel({ isHq, zoneId }: BooksPanelProps) {
       let q = supabase
         .from('registrations')
         .select(
-          'id, first_name, surname, kingschat_username, designation, title, age_group, zone_id, registration_status, payment_status, registration_source, email, phone, country, guardian_email, guardian_phone, consent_acknowledged, created_at, updated_at',
+          'id, first_name, surname, kingschat_username, designation, title, age_group, zone_id, registration_status, payment_status, payment_submission_id, payment_confirmed_at, registration_source, email, phone, country, guardian_email, guardian_phone, consent_acknowledged, created_at, updated_at',
         )
         .order('created_at', { ascending: false })
       if (zoneFilter) q = q.eq('zone_id', zoneFilter)

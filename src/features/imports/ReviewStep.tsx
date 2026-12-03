@@ -129,7 +129,7 @@ export function ReviewStep({ fileName, parsed, onBack, onImport, saving, saveErr
 
       <p className="text-sm leading-6 text-muted-foreground">
         Rows with errors are left out so the rest can be imported, and you can download them to fix afterwards. A possible duplicate shares a name and surname with someone already in your zone or
-        earlier in this file: tick “Import anyway” only if they are a different person. Rows marked Yes are recorded as paid on your zone’s word.
+        earlier in this file: tick “Import anyway” only if they are a different person. A “Yes” in the file is your zone’s payment report only; every imported participant remains unpaid until the Super Admin verifies submitted payment evidence.
       </p>
 
       <section className="min-w-0">
@@ -166,7 +166,7 @@ export function ReviewStep({ fileName, parsed, onBack, onImport, saving, saveErr
                     <dd className="font-medium break-words">{row.data ? `${row.data.title}, ${row.data.designation}` : row.cells[3] || '—'}</dd>
                   </div>
                   <div className="min-w-0">
-                    <dt className="text-xs text-muted-foreground">Paid</dt>
+                    <dt className="text-xs text-muted-foreground">Zone reports paid</dt>
                     <dd className="font-medium">{row.data ? (row.data.payment_status === 'paid' ? 'Yes' : 'No') : row.cells[6] || '—'}</dd>
                   </div>
                 </dl>
@@ -184,7 +184,7 @@ export function ReviewStep({ fileName, parsed, onBack, onImport, saving, saveErr
               <caption className="sr-only">Preview of the uploaded file</caption>
               <thead className="sticky top-0 z-10 bg-secondary text-xs text-muted-foreground">
                 <tr>
-                  {['Row', 'Name', 'KingsChat', 'Designation', 'Age range', 'Paid', 'Check'].map((heading) => (
+                  {['Row', 'Name', 'KingsChat', 'Designation', 'Age range', 'Zone reports paid', 'Check'].map((heading) => (
                     <th key={heading} scope="col" className="px-4 py-2.5 font-semibold whitespace-nowrap">
                       {heading}
                     </th>

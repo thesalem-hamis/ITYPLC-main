@@ -18,8 +18,8 @@ type FAQGroup = {
 const feeCategories = [
   { label: 'Zonal Managers', fee: 25 },
   { label: 'LoveWorld Graduate Network Coordinators/Leaders', fee: 25 },
-  { label: 'InnerCity Minions for Youth Coordinators/Leaders', fee: 25 },
-  { label: 'Teens/Youth Church Pastors & Coordinators', fee: 20 },
+  { label: 'Inner City Missions for Youth Coordinators/Leaders', fee: 25 },
+  { label: 'Group Pastors / Teens & Youth Church Pastors and Coordinators', fee: 20 },
   { label: 'TeeVo Club Presidents/Royalties Fellowship Leaders/Cell Leaders', fee: 10 },
   { label: 'Nominated Delegates', fee: 5 },
 ]
@@ -119,7 +119,7 @@ const groups: FAQGroup[] = [
       {
         question: 'How do I know my payment has been confirmed?',
         answer:
-          'Your QR code will be issued once your payment has been received and confirmed by the Ministry HQ. For updates on your payment status, please contact your Zonal Manager or designated registration coordinator for your Zone.',
+          'Your QR code will be issued once your payment has been received and confirmed by the Super Admin. For updates on your payment status, please contact your Zonal Manager or designated registration coordinator for your Zone.',
       },
     ],
   },

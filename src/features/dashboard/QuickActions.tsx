@@ -43,7 +43,7 @@ const actions: QuickAction[] = [
   {
     to: paths.zone.payments,
     title: 'Manage Payments',
-    description: 'Mark a delegate as paid once your zone has received their payment.',
+    description: 'Submit participant payments and evidence for Super Admin verification.',
     cta: 'Click to manage payments',
     color: NAVY,
     numberColor: '#ffffff',

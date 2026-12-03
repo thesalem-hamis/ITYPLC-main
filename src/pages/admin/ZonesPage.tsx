@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Check, Copy, Loader2 } from 'lucide-react'
+import { Check, Copy, Loader2, X } from 'lucide-react'
 
 import { PageContainer } from '@/components/shared/PageContainer'
 import { GlassCard } from '@/components/shared/GlassCard'
@@ -90,7 +90,7 @@ function ZoneDetail({ zone }: { zone: ZoneRow }) {
   })
 
   return (
-    <GlassCard className="mt-6 grid gap-6">
+    <div className="grid gap-6 p-5 sm:p-7">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-xl font-bold">{zone.zone_id_code ?? zone.name}</h2>
@@ -235,7 +235,7 @@ function ZoneDetail({ zone }: { zone: ZoneRow }) {
           </div>
         )}
       </section>
-    </GlassCard>
+    </div>
   )
 }
 
@@ -243,6 +243,7 @@ export default function ZonesPage() {
   const zones = useQuery({ queryKey: ZONES_QUERY_KEY, queryFn: fetchZones })
   const [search, setSearch] = useState('')
   const [selectedId, setSelectedId] = useState<string | null>(null)
+  const dialogRef = useRef<HTMLDialogElement>(null)
 
   const filtered = useMemo(() => {
     const term = search.trim().toLowerCase()
@@ -255,6 +256,14 @@ export default function ZonesPage() {
   }, [zones.data, search])
 
   const selected = (zones.data ?? []).find((zone) => zone.id === selectedId) ?? null
+
+  useEffect(() => {
+    const dialog = dialogRef.current
+    if (!dialog) return
+
+    if (selected && !dialog.open) dialog.showModal()
+    if (!selected && dialog.open) dialog.close()
+  }, [selected])
 
   return (
     <PageContainer className="grid gap-6 py-10">
@@ -318,7 +327,14 @@ export default function ZonesPage() {
                     </td>
                     <td className="px-4 py-2">{formatDate(zone.activated_at)}</td>
                     <td className="px-4 py-2 text-right">
-                      <button type="button" className={glassButton + ' h-9 px-3'} onClick={() => setSelectedId(zone.id)}>
+                      <button
+                        type="button"
+                        className={glassButton + ' h-9 px-3'}
+                        aria-expanded={zone.id === selectedId}
+                        aria-haspopup="dialog"
+                        aria-controls="zone-management-dialog"
+                        onClick={() => setSelectedId((current) => current === zone.id ? null : zone.id)}
+                      >
                         Manage
                       </button>
                     </td>
@@ -337,7 +353,50 @@ export default function ZonesPage() {
         )}
       </GlassCard>
 
-      {selected && <ZoneDetail key={selected.id} zone={selected} />}
+      <dialog
+        ref={dialogRef}
+        id="zone-management-dialog"
+        aria-labelledby="zone-management-title"
+        onClose={() => setSelectedId(null)}
+        onClick={(event) => {
+          if (event.target === event.currentTarget) dialogRef.current?.close()
+        }}
+        className="m-auto max-h-[min(92dvh,56rem)] w-[min(96vw,64rem)] overflow-hidden rounded-[1.75rem] border border-border bg-card p-0 text-card-foreground shadow-2xl backdrop:bg-slate-950/60 backdrop:backdrop-blur-sm"
+      >
+        {selected && (
+          <div className="flex max-h-[min(92dvh,56rem)] flex-col overflow-hidden">
+            <header className="relative flex shrink-0 items-start justify-between gap-4 border-b border-border bg-card/95 px-5 py-5 backdrop-blur sm:px-7">
+              <div aria-hidden className="absolute inset-x-0 top-0 flex h-1">
+                <span className="flex-1 bg-[#2a45e6]" />
+                <span className="flex-1 bg-[#d6168f]" />
+                <span className="flex-1 bg-[#ffd27a]" />
+              </div>
+              <div className="pt-1">
+                <p className="text-xs font-bold uppercase tracking-[0.16em] text-primary">
+                  Zone management
+                </p>
+                <h2 id="zone-management-title" className="mt-1 text-xl font-bold tracking-tight sm:text-2xl">
+                  Manage zone
+                </h2>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Review activation, staff access and invitation history.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => dialogRef.current?.close()}
+                aria-label="Close zone management"
+                className="grid size-10 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              >
+                <X aria-hidden className="size-5" />
+              </button>
+            </header>
+            <div className="min-h-0 overflow-y-auto overscroll-contain">
+              <ZoneDetail key={selected.id} zone={selected} />
+            </div>
+          </div>
+        )}
+      </dialog>
     </PageContainer>
   )
 }

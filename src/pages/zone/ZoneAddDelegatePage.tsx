@@ -212,7 +212,7 @@ export default function ZoneAddDelegatePage() {
         age_group: row.age_range,
         zone_id: profile.zone_id,
         registration_status: 'registered',
-        payment_status: row.payment_status,
+        payment_status: 'unpaid',
         registration_source: 'zone_ui',
       })
       if (error) throw error
@@ -318,14 +318,6 @@ export default function ZoneAddDelegatePage() {
                       {option}
                     </option>
                   ))}
-                </select>
-              </SelectBox>
-            </Field>
-            <Field label="Payment status">
-              <SelectBox>
-                <select className={`${inputClass} appearance-none pr-10`} value={fields['Payment Status']} onChange={set('Payment Status')}>
-                  <option value="No">Unpaid</option>
-                  <option value="Yes">Paid</option>
                 </select>
               </SelectBox>
             </Field>

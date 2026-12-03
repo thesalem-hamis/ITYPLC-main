@@ -34,11 +34,11 @@ export const faqs = [
   },
   {
     question: 'Do I pay on this website?',
-    answer: 'No. Payment happens outside this website. Your zonal manager confirm that you have paid.',
+    answer: 'No. Payment happens through your Zone. Your Zonal Manager submits payment evidence to the Super Admin, who verifies the payment before it is confirmed.',
   },
   {
     question: 'If I register, does that mean I have paid?',
-    answer: 'No. Registration and payment are recorded separately. You are registered as soon as you submit the form, and your payment is confirmed by zonal manager afterwards.',
+    answer: 'No. Registration only confirms that your details were received. Your payment must be submitted by your Zone and verified by the Super Admin before it is confirmed or a QR code is issued.',
   },
   {
     question: 'What is my KingsChat username?',

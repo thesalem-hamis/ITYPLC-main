@@ -25,6 +25,7 @@ import ZoneParticipantsPage from '@/pages/zone/ZoneParticipantsPage'
 import ZonePaymentsPage from '@/pages/zone/ZonePaymentsPage'
 import GalleryPage from '@/pages/public/GalleryPage'
 import ZoneAddDelegatePage from '@/pages/zone/ZoneAddDelegatePage'
+import TicketPage from '@/pages/public/TicketPage'
 
 // Private areas sit behind RequireRole (a UX guard; Row Level Security is the
 // real enforcement).
@@ -40,6 +41,7 @@ export const router = createBrowserRouter([
       { path: '/faqs', element: <FAQsPage /> },
       { path: '/contact', element: <ContactPage /> },
       { path: '/register', element: <RegistrationPage /> },
+      { path: '/ticket/:token', element: <TicketPage /> },
     ],
   },
   { path: '/admin/login', element: <AdminLoginPage /> },
