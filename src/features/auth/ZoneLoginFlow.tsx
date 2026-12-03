@@ -268,7 +268,7 @@ export function ZoneLoginFlow() {
     <AuthLayout
       tone="pink"
       accent="Zonal Manager"
-      description="Sign in to manage your zone’s delegates, payments and publications for ITPLC 2027."
+      description="Sign in to manage your zone’s delegates, payments and publications for ITYPLC 2027."
       title={title}
       intro={intro}
       protectedNote="Protected zone access"

@@ -296,7 +296,7 @@ function Countdown() {
   return (
     <div className="mt-6 sm:mt-8">
       <p className="text-center font-display text-xs font-bold tracking-widest text-white/90 uppercase sm:text-left sm:text-sm">
-        {done ? 'ITPLC 2027 is here' : 'Countdown to ITPLC 2027'}
+        {done ? 'ITYPLC 2027 is here' : 'Countdown to ITYPLC 2027'}
       </p>
 
       {done ? null : (
@@ -372,7 +372,7 @@ export default function HomePage() {
             />
 
             <span className="whitespace-nowrap">
-              ITPLC 2027
+              ITYPLC 2027
               <span aria-hidden className="mx-1 text-white/60">
                 |
               </span>

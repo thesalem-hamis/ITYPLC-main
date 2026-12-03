@@ -3,7 +3,7 @@ import type { ComponentProps, ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { Eye, EyeOff, ShieldCheck } from 'lucide-react'
 
-import logo from '@/assets/testplus.png'
+import logo from '@/assets/test.png'
 import { Input } from '@/components/forms/controls'
 import { paths } from '@/app/router/paths'
 import { BLUE, PINK, YELLOW } from './authStyles'
@@ -110,7 +110,7 @@ export function AuthLayout({
         </div>
 
         <p className="relative hidden text-sm text-white/70 lg:block">
-          © 2027 International Teens Pastors and Leaders Conference
+          © 2027 International Teens, Youth, Pastors and Leaders Conference.
         </p>
       </aside>
 

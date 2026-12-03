@@ -58,7 +58,7 @@ export function AdminLayout() {
     <div className="flex min-h-svh flex-col md:flex-row">
       <PortalSidebar
         tone="blue"
-        title="ITPLC HQ"
+        title="ITYPLC HQ"
         subtitle="HQ administration"
         ariaLabel="HQ administration"
         items={navItems}

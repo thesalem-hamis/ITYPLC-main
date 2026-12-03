@@ -27,7 +27,7 @@ export function LoginForm({
   intro,
   tone = 'blue',
   accent = 'HQ Admin',
-  description = 'Sign in to oversee zones, delegates, payments and exports for ITPLC 2027.',
+  description = 'Sign in to oversee zones, delegates, payments and exports for ITYPLC 2027.',
   protectedNote = 'Protected administrative access',
 }: LoginFormProps) {
   const { session, loading, signIn } = useAuth()

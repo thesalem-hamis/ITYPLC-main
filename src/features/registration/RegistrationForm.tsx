@@ -163,7 +163,7 @@ export function RegistrationForm() {
           tabIndex={-1}
           className="mt-6 text-center text-2xl font-bold tracking-tight focus:outline-none sm:text-3xl"
         >
-          Thank you for registering for ITPLC 2027!
+          Thank you for registering for ITYPLC 2027!
         </h2>
 
         <p className="mx-auto mt-3 max-w-lg text-center leading-7 text-muted-foreground">
@@ -228,7 +228,7 @@ export function RegistrationForm() {
           <div className="flex items-center gap-2">
             <span className="size-2 rounded-full bg-primary" />
             <p className="text-xs font-bold uppercase tracking-[0.18em] text-primary">
-              ITPLC 2027 Registration
+              ITYPLC 2027 Registration
             </p>
           </div>
 

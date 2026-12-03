@@ -6,7 +6,7 @@ export default function AdminLoginPage() {
     <LoginForm
       tone="blue"
       accent="HQ Admin"
-      description="Sign in to oversee zones, delegates, payments and exports for ITPLC 2027."
+      description="Sign in to oversee zones, delegates, payments and exports for ITYPLC 2027."
       title="HQ Sign In"
       intro="Sign in with your HQ administrator account."
       redirectTo={paths.admin.root}

@@ -488,29 +488,43 @@ const feeCategories = [
     title: 'Zonal Managers',
     roles: [] as string[],
     fee: 25,
-    bg: BLUE,
+    bg: BLUE, // Dark blue
+    fg: '#ffffff',
+  },
+  {
+    title: 'LoveWorld Graduate Network Coordinators/Leaders',
+    roles: [] as string[],
+    fee: 25,
+    bg: PINK, // Dark pink
+    fg: '#ffffff',
+  },
+  {
+    title: 'InnerCity Minions for Youth Coordinators/Leaders',
+    roles: [] as string[],
+    fee: 25,
+    bg: NAVY, // Black
     fg: '#ffffff',
   },
   {
     title: 'Teens/Youth Church Pastors & Coordinators',
     roles: [] as string[],
     fee: 20,
-    bg: PINK,
-    fg: '#ffffff',
+    bg: YELLOW, // Yellow
+    fg: NAVY,
   },
   {
     title: 'Club & Cell Leaders',
     roles: ['TeeVo Club Presidents', 'Royalties Fellowship Leaders', 'Cell Leaders'],
     fee: 10,
-    bg: YELLOW,
-    fg: NAVY,
+    bg: '#fbd3ea', // Light pink
+    fg: PINK,
   },
   {
     title: 'Nominated Delegates',
     roles: [] as string[],
     fee: 5,
-    bg: NAVY,
-    fg: '#ffffff',
+    bg: '#dbe1ff', // Light blue
+    fg: BLUE,
   },
 ]
 
@@ -531,7 +545,7 @@ const milestones = [
   },
   {
     when: '7–10 January 2027',
-    title: 'ITPLC 2027: the landmark 10th edition',
+    title: 'ITYPLC 2027: the landmark 10th edition',
     body: 'Building on this legacy, equipping pastors, leaders, Teenagers and Youth for greater participation in the end-time harvest and preparation for the Lord’s soon return.',
     stat: 'LoveWorld City, Asese',
     current: true,
@@ -667,9 +681,9 @@ export default function AboutPage() {
   return (
     <>
       <HeroHeader
-        eyebrow="About ITPLC"
+        eyebrow="About ITYPLC"
         title="The 10th Edition: Equipping Teenagers and Youth for the End-Time Harvest"
-        description="ITPLC 2027 marks the landmark 10th edition of the conference, building on successive gatherings dedicated to strengthening pastors and leaders and equipping Teenagers and Youth to fulfil their calling in Christ."
+        description="ITYPLC 2027 marks the landmark 10th edition of the conference, building on successive gatherings dedicated to strengthening pastors and leaders and equipping Teenagers and Youth to fulfil their calling in Christ."
       />
 
       {/* Intro */}
@@ -686,12 +700,12 @@ export default function AboutPage() {
       {/* What is ITPLC */}
       <section className="border-y border-border bg-muted/50">
         <PageContainer className="grid gap-10 py-14 sm:py-20 lg:grid-cols-[1fr_1.4fr] lg:gap-16">
-          <SectionHeading>What is ITPLC?</SectionHeading>
+          <SectionHeading>What is ITYPLC?</SectionHeading>
           <Reveal delay={150} className="space-y-5 text-lg text-muted-foreground">
             <p>
               The{' '}
               <strong className="text-foreground">
-                International Teens, Youth Pastors &amp; Leaders Conference (ITPLC) with Pastor Chris
+                International Teens, Youth Pastors &amp; Leaders Conference (ITYPLC) with Pastor Chris
               </strong>{' '}
               is a global gathering of pastors, leaders, Teenagers and Youth for the teaching of God’s Word, ministry
               training and impartation.
@@ -746,7 +760,7 @@ export default function AboutPage() {
           <SectionHeading>Who should attend?</SectionHeading>
           <Reveal delay={100}>
             <p className="mt-6 max-w-3xl text-lg text-muted-foreground">
-              ITPLC 2027 is for all pastors, zonal managers, coordinators and leaders serving in the LoveWorld Ministry
+              ITYPLC 2027 is for all pastors, zonal managers, coordinators and leaders serving in the LoveWorld Ministry
               of Teens and Youth, alongside delegates nominated by their Church or Zonal leadership.
             </p>
           </Reveal>
@@ -805,7 +819,7 @@ export default function AboutPage() {
 
       {/* Registration fee */}
       <PageContainer className="py-14 sm:py-20">
-        <SectionHeading>Registration categories for ITPLC January 2027</SectionHeading>
+        <SectionHeading>Registration categories for ITYPLC January 2027</SectionHeading>
 
         <ul className="mt-10 grid gap-5 md:grid-cols-2">
           {feeCategories.map((item, index) => (
@@ -836,7 +850,7 @@ export default function AboutPage() {
                 {/* Ticket body */}
                 <div className="flex flex-1 flex-col justify-between gap-4 p-5 sm:p-6">
                   <div>
-                    <p className="text-xs font-bold tracking-widest text-muted-foreground uppercase">ITPLC 2027</p>
+                    <p className="text-xs font-bold tracking-widest text-muted-foreground uppercase">ITYPLC 2027</p>
                     <h3 className="mt-2 text-lg leading-snug font-extrabold text-primary uppercase">{item.title}</h3>
                     {item.roles.length > 0 ? (
                       <ul className="mt-2 space-y-0.5 text-sm font-semibold text-muted-foreground">

@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
 import type { CSSProperties } from 'react'
 
-import logo from '@/assets/test2.png'
+import logo from '@/assets/logo2.png'
 
-const TEXT = 'ITPLC 2027'
+const TEXT = 'ITYPLC 2027'
 const LETTER_MS = 150 // time between letters
 const HOLD_MS = 700 // pause after the last letter
 const EXIT_MS = 800 // slide-away duration of each panel

@@ -44,7 +44,7 @@ export function HandbookDownload() {
           <div className="flex items-start gap-5">
             <div>
               <h2 className="text-2xl font-extrabold tracking-tight uppercase sm:text-3xl">
-                Download our ITPLC Handbook
+                Download our ITYPLC Handbook
               </h2>
               <p className="mt-2 max-w-xl text-muted-foreground">
                 Registration categories, what your fee covers, how to keep your confirmation, the conference T-shirt
@@ -94,7 +94,7 @@ export function HandbookDownload() {
             The Delegate Handbook is reserved for registered participants
           </h2>
           <p className="mt-3 text-muted-foreground">
-            The ITPLC 2027 Delegate Handbook is available exclusively to registered participants. Complete your
+            The ITYPLC 2027 Delegate Handbook is available exclusively to registered participants. Complete your
             registration to access and download the official handbook.
           </p>
 

@@ -11,8 +11,8 @@ export type PortalSkeletonTone = 'pink' | 'blue'
 
 const toneColor: Record<PortalSkeletonTone, string> = { pink: PINK, blue: BLUE }
 const brand: Record<PortalSkeletonTone, { title: string; subtitle: string }> = {
-  pink: { title: 'ITPLC Zone Portal', subtitle: 'Zone administration' },
-  blue: { title: 'ITPLC HQ', subtitle: 'HQ administration' },
+  pink: { title: 'ITYPLC Zone Portal', subtitle: 'Zone administration' },
+  blue: { title: 'ITYPLC HQ', subtitle: 'HQ administration' },
 }
 /** How many links each portal has, so the placeholder is the same height as the real sidebar. */
 const navRows: Record<PortalSkeletonTone, number> = { pink: 4, blue: 7 }
