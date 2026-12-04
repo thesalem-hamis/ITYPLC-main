@@ -584,7 +584,7 @@ export default function ZonesPage() {
               <div className="pt-1">
                 <p className="text-xs font-bold uppercase tracking-[0.16em] text-primary">Zone management</p>
                 <h2 id="zone-management-title" className="mt-1 text-xl font-bold tracking-tight sm:text-2xl">
-                  {selected.zone_id_code ?? selected.name}
+                  {selected.zone_id_code ? `${selected.zone_id_code} ZONE` : selected.name}
                 </h2>
                 <p className="mt-1 text-sm text-muted-foreground">Performance, activation, staff access and invitation history.</p>
               </div>

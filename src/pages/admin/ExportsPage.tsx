@@ -73,7 +73,7 @@ export default function ExportsPage() {
       if (!data || data.length < pageSize) break
     }
 
-    // Batch the ticket and Tools Pass lookups instead of one query per delegate.
+    // Batch the ticket and Kings Pass lookups instead of one query per delegate.
     const ticketIssued = new Set<string>()
     const passStatus = new Map<string, string>()
     const ids = rows.map((row) => row.id)
@@ -91,7 +91,7 @@ export default function ExportsPage() {
     const zoneMap = new Map((zones.data ?? []).map((zone) => [zone.id, zone.name]))
     const header = [
       'Delegate Name','Delegate ID','Zone','Registration Category','Payment Status','Payment Date',
-      'QR Code Status','Tools Pass Status','Email','Phone','KingsChat',
+      'QR Code Status','Kings Pass Status','Email','Phone','KingsChat',
     ]
     const lines = [header.map(csvCell).join(',')]
     for (const row of rows) {

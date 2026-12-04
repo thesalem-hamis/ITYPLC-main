@@ -73,12 +73,12 @@ export default function ToolsPassPage() {
       return data
     },
     onSuccess: async (count) => {
-      setNotice(`${count} paid delegate(s) approved for Tools Pass tracking.`)
+      setNotice(`${count} paid delegate(s) approved for Kings Pass tracking.`)
       setError(null)
       setSelected(new Set())
       await queryClient.invalidateQueries({ queryKey: ['tools-pass-paid-delegates'] })
     },
-    onError: (mutationError) => setError(mutationError instanceof Error ? mutationError.message : 'Tools Pass approval failed.'),
+    onError: (mutationError) => setError(mutationError instanceof Error ? mutationError.message : 'Kings Pass approval failed.'),
   })
 
   const activate = useMutation({
@@ -93,21 +93,21 @@ export default function ToolsPassPage() {
       return data
     },
     onSuccess: async (count) => {
-      setNotice(`${count} approved delegate(s) marked activated. This is a tracking update; no external Tools Pass API is currently configured.`)
+      setNotice(`${count} approved delegate(s) marked activated. This is a tracking update; no external Kings Pass API is currently configured.`)
       setError(null)
       setSelected(new Set())
       await queryClient.invalidateQueries({ queryKey: ['tools-pass-paid-delegates'] })
     },
-    onError: (mutationError) => setError(mutationError instanceof Error ? mutationError.message : 'Tools Pass activation failed.'),
+    onError: (mutationError) => setError(mutationError instanceof Error ? mutationError.message : 'Kings Pass activation failed.'),
   })
 
   return (
     <PageContainer className="grid gap-6 py-10">
       <header>
-        <p className="text-sm font-semibold uppercase tracking-widest text-primary">HQ Tools Pass</p>
-        <h1 className="mt-1 text-3xl font-bold">Tools Pass management</h1>
+        <p className="text-sm font-semibold uppercase tracking-widest text-primary">HQ Kings Pass Activation</p>
+        <h1 className="mt-1 text-3xl font-bold">Kings Pass Activation</h1>
         <p className="mt-2 max-w-3xl text-sm text-muted-foreground">
-          Approve paid delegates and control delayed activation. No external Tools Pass platform is currently integrated, so activation is recorded as an internal status only.
+          Approve paid delegates and control delayed activation. No external Kings Pass platform is currently integrated, so activation is recorded as an internal status only.
         </p>
       </header>
       {notice ? <p role="status" className="rounded-2xl border border-emerald-600/20 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{notice}</p> : null}
@@ -140,7 +140,7 @@ export default function ToolsPassPage() {
                 <th className="px-4 py-3 font-semibold">Delegate</th>
                 <th className="px-4 py-3 font-semibold">Zone</th>
                 <th className="px-4 py-3 font-semibold">Category</th>
-                <th className="px-4 py-3 font-semibold">Tools Pass status</th>
+                <th className="px-4 py-3 font-semibold">Kings Pass status</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">

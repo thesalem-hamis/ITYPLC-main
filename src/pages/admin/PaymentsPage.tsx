@@ -42,7 +42,7 @@ export default function PaymentsPage() {
   const zones = useQuery({
     queryKey: ['payment-zone-names'],
     queryFn: async () => {
-      const { data, error } = await supabase.from('zones').select('id, name')
+      const { data, error } = await supabase.from('zones').select('id, name').order('name')
       if (error) throw error
       return new Map(data.map((zone) => [zone.id, zone.name]))
     },

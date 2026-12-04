@@ -411,7 +411,7 @@ function FilterSelect({ label, icon: Icon, value, onChange, children, className 
   )
 }
 
-const TABLE_HEADINGS = ['Delegate', 'Category', 'Zone', 'Registration', 'Payment', 'QR Code', 'Tools Pass', 'KingsPass']
+const TABLE_HEADINGS = ['Delegate', 'Category', 'Zone', 'Registration', 'Payment', 'QR Code', 'Kings Pass', 'KingsPass']
 const SKELETON_ROWS = Math.min(PAGE_SIZE, 8)
 
 /**
@@ -696,7 +696,7 @@ export function ParticipantsExplorer({ defaultPayment = 'all', lockPayment = fal
         </FilterSelect>
 
         <FilterSelect
-          label="Tools Pass status"
+          label="Kings Pass status"
           icon={BadgeCheck}
           value={toolsPass}
           onChange={(event) => {
@@ -704,7 +704,7 @@ export function ParticipantsExplorer({ defaultPayment = 'all', lockPayment = fal
             setPage(0)
           }}
         >
-          <option value="all">All Tools Pass</option>
+          <option value="all">All Kings Pass</option>
           <option value="pending">Pending approval</option>
           <option value="approved">Approved</option>
           <option value="activated">Activated</option>
@@ -881,7 +881,7 @@ export function ParticipantsExplorer({ defaultPayment = 'all', lockPayment = fal
                       </dd>
                     </div>
                     <div className="min-w-0">
-                      <dt className="text-xs text-muted-foreground">Tools Pass</dt>
+                      <dt className="text-xs text-muted-foreground">Kings Pass</dt>
                       <dd className="font-medium">
                         <ToolsPassBadge status={row.tools_pass_status} />
                       </dd>

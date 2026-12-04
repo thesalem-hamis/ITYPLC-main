@@ -17,7 +17,7 @@ export default function ZoneParticipantsPage() {
       .eq('payment_status', 'paid')
       .order('surname')
     if (error) throw error
-    const header = ['Delegate Name','Delegate ID','Registration Category','Payment Status','Payment Date','QR Code Status','Tools Pass Status']
+    const header = ['Delegate Name','Delegate ID','Registration Category','Payment Status','Payment Date','QR Code Status','Kings Pass Status']
     const rows = [header]
     for (const row of data ?? []) {
       const [ticket, pass] = await Promise.all([

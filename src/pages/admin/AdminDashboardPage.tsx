@@ -121,7 +121,7 @@ export default function AdminDashboardPage() {
     { to: paths.admin.kingspass, title: 'KingsPass Export', description: 'Prepare and track KingsPass exports.' },
     { to: paths.admin.imports, title: 'Imports', description: 'Review bulk registration imports.' },
     { to: paths.admin.exports, title: 'Exports', description: 'Access registration and payment exports.' },
-    { to: paths.admin.toolsPass, title: 'Tools Pass', description: 'Approve and activate Tools Passes.' },
+    { to: paths.admin.toolsPass, title: 'Kings Pass Activation', description: 'Approve and activate Kings Passes.' },
   ]
 
   const tabs = [

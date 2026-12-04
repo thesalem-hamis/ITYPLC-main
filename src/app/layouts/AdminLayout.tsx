@@ -49,7 +49,7 @@ const navItems: PortalNavItem[] = [
   { to: paths.admin.imports, label: 'Imports', icon: FileInput },
   { to: paths.admin.exports, label: 'Exports', icon: FileOutput },
   { to: paths.admin.kingspass, label: 'KingsPass Export', shortLabel: 'KingsPass', icon: FileSpreadsheet },
-  { to: paths.admin.toolsPass, label: 'Tools Pass', icon: KeyRound },
+  { to: paths.admin.toolsPass, label: 'Kings Pass Activation', shortLabel: 'Kings Pass', icon: KeyRound },
 ]
 
 export function AdminLayout() {
