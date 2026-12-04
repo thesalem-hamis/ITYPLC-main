@@ -10,6 +10,7 @@ import { HandbookDownload } from '@/features/registration/HandbookDownload'
 import { paths } from '@/app/router/paths'
 import aboutVideo from '@/assets/aboutvideo.mp4'
 
+
 /* Handbook colour cycle: blue → pink → yellow */
 const BLUE = '#2a45e6'
 const PINK = '#d6168f'
