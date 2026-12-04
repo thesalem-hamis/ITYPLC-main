@@ -129,7 +129,7 @@ export function BooksPanel({ isHq, zoneId }: BooksPanelProps) {
           <FileText size={18} aria-hidden /> Delegate Handbook
         </h2>
         <p className="mt-2 text-sm text-muted-foreground">
-          The official ITPLC 2027 Delegate Handbook is available to registered participants on the public site.
+          The official ITYPLC 2027 Delegate Handbook is available to registered participants on the public site.
           Participants download it from the registration page using their registration access.
         </p>
       </section>
@@ -206,7 +206,7 @@ export function BooksPanel({ isHq, zoneId }: BooksPanelProps) {
               )}
               {participants.map((r) => (
                 <tr key={r.id} className="border-t border-border/60 dark:border-white/10">
-                  <td className="px-4 py-3">ITPLC 2027 Participant Registration Book</td>
+                  <td className="px-4 py-3">ITYPLC 2027 Participant Registration Book</td>
                   <td className="px-4 py-3 font-medium">{r.first_name} {r.surname}</td>
                   <td className="px-4 py-3">{zoneName(r.zone_id)}</td>
                   <td className="px-4 py-3">{r.designation ?? '—'}</td>

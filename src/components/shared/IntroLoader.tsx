@@ -71,7 +71,7 @@ export function IntroLoader({ onDone }: { onDone: () => void }) {
   return (
     <div
       role="status"
-      aria-label="Loading ITPLC 2027"
+      aria-label="Loading ITYPLC 2027"
       className="fixed inset-0 z-[100]"
     >
       {/* Yellow panel (last to leave) */}

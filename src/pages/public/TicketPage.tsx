@@ -27,7 +27,7 @@ export default function TicketPage() {
         <span className={`mx-auto grid size-16 place-items-center rounded-2xl ${valid ? 'bg-emerald-50 text-emerald-700' : ticket.isError ? 'bg-amber-50 text-amber-800' : 'bg-muted text-muted-foreground'}`}>
           {checking ? <LoaderCircle aria-hidden className="size-8 animate-spin" /> : valid ? <BadgeCheck aria-hidden className="size-8" /> : ticket.isError ? <CircleX aria-hidden className="size-8" /> : <TicketCheck aria-hidden className="size-8" />}
         </span>
-        <p className="mt-5 text-xs font-bold uppercase tracking-[0.2em] text-primary">ITPLC 2027</p>
+        <p className="mt-5 text-xs font-bold uppercase tracking-[0.2em] text-primary">ITYPLC 2027</p>
         <h1 className="mt-2 text-2xl font-bold sm:text-3xl">
           {checking ? 'Verifying ticket' : valid ? 'Valid registration' : ticket.isError ? 'Verification unavailable' : 'Ticket not valid'}
         </h1>
@@ -41,7 +41,7 @@ export default function TicketPage() {
         ) : null}
         {!checking && !valid && !ticket.isError ? <p className="mt-3 text-sm text-muted-foreground">This ticket could not be matched to a payment confirmed by the Super Admin. Please contact the conference team.</p> : null}
         {ticket.isError ? <p role="alert" className="mt-3 text-sm text-amber-900">The ticket could not be verified right now. Check your connection and try again.</p> : null}
-        <Link to={paths.public.home} className={`mt-6 inline-flex min-h-10 items-center rounded-full border border-border px-4 text-sm font-semibold hover:bg-muted/30 ${focusRing}`}>Return to ITPLC 2027</Link>
+        <Link to={paths.public.home} className={`mt-6 inline-flex min-h-10 items-center rounded-full border border-border px-4 text-sm font-semibold hover:bg-muted/30 ${focusRing}`}>Return to ITYPLC 2027</Link>
       </section>
     </PageContainer>
   )

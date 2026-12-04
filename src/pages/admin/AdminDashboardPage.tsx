@@ -133,7 +133,7 @@ export default function AdminDashboardPage() {
     <PageContainer className="grid gap-8 py-10">
       <header>
         <h1 className="text-3xl font-bold">HQ Dashboard</h1>
-        <p className="mt-2 text-muted-foreground">ITPLC 2027 registration and zone management overview.</p>
+        <p className="mt-2 text-muted-foreground">ITYPLC 2027 registration and zone management overview.</p>
       </header>
 
       {summary.isError ? (

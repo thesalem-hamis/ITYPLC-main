@@ -769,7 +769,7 @@ export default function AboutPage() {
       {/* About video */}
       <PageContainer className="pt-14 sm:pt-20">
         <Reveal>
-          <GlassVideoCard caption="Watch: a glimpse of what awaits you at ITPLC 2027.">
+          <GlassVideoCard caption="Watch: a glimpse of what awaits you at ITYPLC 2027.">
             <LazyVideo src={aboutVideo} />
           </GlassVideoCard>
         </Reveal>
@@ -1090,7 +1090,7 @@ export default function AboutPage() {
 
               <p className="mt-4 text-lg text-primary-foreground/85">
                 Join pastors, leaders, Teenagers and Youth from around the
-                world for ITPLC 2027 with Pastor Chris. Be equipped through
+                world for ITYPLC 2027 with Pastor Chris. Be equipped through
                 the Word, training and impartation for greater
                 effectiveness in the end-time harvest.
               </p>

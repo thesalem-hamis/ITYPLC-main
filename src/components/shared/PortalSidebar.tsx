@@ -32,7 +32,7 @@ const toneColor: Record<PortalTone, string> = { pink: PINK, blue: BLUE }
 
 function Brand({ title, subtitle, compact = false }: { title: string; subtitle: string; compact?: boolean }) {
   return (
-    <Link to={paths.public.home} className="flex min-w-0 items-center gap-3" aria-label="ITPLC home">
+    <Link to={paths.public.home} className="flex min-w-0 items-center gap-3" aria-label="ITYPLC home">
       <span className={`grid shrink-0 place-items-center overflow-hidden rounded-xl bg-white ${compact ? 'size-12' : 'size-14'}`}>
         <img src={logo} alt="" className="size-full -translate-y-[6%] scale-110 object-contain" />
       </span>

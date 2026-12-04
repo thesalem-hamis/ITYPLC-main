@@ -92,10 +92,10 @@ export function AuthLayout({
         {/* Logo */}
         <Link
           to={paths.public.home}
-          aria-label="ITPLC home"
+          aria-label="ITYPLC home"
           className="relative grid size-16 place-items-center rounded-2xl bg-white p-2 shadow-lg shadow-black/10 lg:size-20"
         >
-          <img src={logo} alt="ITPLC" className="size-full object-contain" />
+          <img src={logo} alt="ITYPLC" className="size-full object-contain" />
         </Link>
 
         {/* Greeting */}

@@ -44,7 +44,7 @@ export function ZoneLayout() {
     <div className="flex min-h-svh flex-col bg-white text-foreground md:flex-row" style={lightTokens}>
       <PortalSidebar
         tone="pink"
-        title="ITPLC Zone Portal"
+        title="ITYPLC Zone Portal"
         subtitle="Zone administration"
         ariaLabel="Zone administration"
         items={navItems}

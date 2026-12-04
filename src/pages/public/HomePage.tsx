@@ -302,7 +302,7 @@ function Countdown() {
       {done ? null : (
         <div
           role="timer"
-          aria-label="Time left until ITPLC 2027"
+          aria-label="Time left until ITYPLC 2027"
           className="mt-3 grid max-w-2xl grid-cols-4 gap-2 sm:gap-4"
         >
           {units.map((unit) => (

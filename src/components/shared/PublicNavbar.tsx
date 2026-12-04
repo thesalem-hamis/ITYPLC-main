@@ -94,12 +94,12 @@ export function PublicNavbar() {
         <Link
           to={paths.public.home}
           onClick={closeMenu}
-          aria-label="ITPLC Home"
+          aria-label="ITYPLC Home"
           className="flex shrink-0 items-center"
         >
           <img
             src={logoIcon}
-            alt="ITPLC Logo"
+            alt="ITYPLC Logo"
             aria-hidden
             className={`w-auto shrink-0 object-contain transition-all duration-300 ease-out motion-reduce:transition-none ${
               scrolled ? 'h-14' : 'h-16 sm:h-20'

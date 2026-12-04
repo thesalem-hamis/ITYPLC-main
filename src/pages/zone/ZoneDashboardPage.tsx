@@ -42,7 +42,7 @@ export default function ZoneDashboardPage() {
         </div>
 
         <p className="mt-2 max-w-3xl text-sm leading-6 text-muted-foreground sm:mt-3">
-          This is your zone management dashboard for ITPLC 2027. Here, you can monitor registrations, track payment statuses, manage delegates, and access all the tools you need to coordinate your zone effectively.
+          This is your zone management dashboard for ITYPLC 2027. Here, you can monitor registrations, track payment statuses, manage delegates, and access all the tools you need to coordinate your zone effectively.
         </p>
       </header>
 
