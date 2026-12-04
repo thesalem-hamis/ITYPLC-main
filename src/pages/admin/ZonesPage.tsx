@@ -7,13 +7,17 @@ import { GlassCard } from '@/components/shared/GlassCard'
 import { Input } from '@/components/forms/controls'
 import {
   ZONES_QUERY_KEY,
+  fetchZoneAnalytics,
   fetchZoneHistory,
   fetchZoneStaff,
   fetchZones,
   inviteZoneStaff,
   setZoneStaffActive,
+  updateZoneStaff,
+  type ZoneAnalytics,
   type ZoneRow,
 } from '@/features/zones/api'
+import { useAuth } from '@/lib/auth-context'
 
 const inputClassName =
   'h-11 w-full rounded-xl border border-border bg-background px-3 text-sm text-foreground shadow-sm outline-none transition-all placeholder:text-muted-foreground/65 hover:border-primary/50 focus:border-primary focus:ring-4 focus:ring-primary/10 dark:border-white/15 dark:bg-white/[0.045] dark:text-white dark:placeholder:text-white/40 disabled:cursor-not-allowed disabled:opacity-60'
@@ -50,11 +54,36 @@ function CodeBox({ code }: { code: string }) {
   )
 }
 
-function ZoneDetail({ zone }: { zone: ZoneRow }) {
+function AnalyticsStats({ analytics }: { analytics: ZoneAnalytics }) {
+  const stats = [
+    { label: 'Registered', value: analytics.total_registered },
+    { label: 'Paid', value: analytics.paid },
+    { label: 'Unpaid', value: analytics.unpaid },
+    { label: 'Zone managers', value: analytics.zone_managers },
+    { label: 'Cell leaders', value: analytics.cell_leaders },
+    { label: 'Pending', value: analytics.pending },
+  ]
+  return (
+    <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+      {stats.map((stat) => (
+        <div key={stat.label} className="rounded-xl bg-muted/40 px-4 py-3">
+          <dt className="text-xs text-muted-foreground">{stat.label}</dt>
+          <dd className="mt-1 font-display text-xl font-bold tabular-nums">{stat.value}</dd>
+        </div>
+      ))}
+    </dl>
+  )
+}
+
+function ZoneDetail({ zone, analytics }: { zone: ZoneRow; analytics?: ZoneAnalytics }) {
   const queryClient = useQueryClient()
+  const { profile } = useAuth()
   const [inviteName, setInviteName] = useState('')
   const [inviteEmail, setInviteEmail] = useState('')
   const [inviteCode, setInviteCode] = useState<string | null>(null)
+  const [editingId, setEditingId] = useState<string | null>(null)
+  const [editName, setEditName] = useState('')
+  const [editEmail, setEditEmail] = useState('')
   const [error, setError] = useState<string | null>(null)
 
   const staff = useQuery({
@@ -89,6 +118,22 @@ function ZoneDetail({ zone }: { zone: ZoneRow }) {
     onError: (err) => setError(err instanceof Error ? err.message : 'Could not update staff.'),
   })
 
+  const saveDetails = useMutation({
+    mutationFn: () => {
+      if (!profile?.id) throw new Error('Your administrator session is unavailable.')
+      if (!editingId) throw new Error('Select a staff member first.')
+      if (!editName.trim()) throw new Error('Enter the staff member’s name.')
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(editEmail.trim())) throw new Error('Enter a valid email address.')
+      return updateZoneStaff(profile.id, editingId, editName.trim(), editEmail.trim())
+    },
+    onSuccess: () => {
+      setEditingId(null)
+      setError(null)
+      refresh()
+    },
+    onError: (err) => setError(err instanceof Error ? err.message : 'Could not update staff.'),
+  })
+
   return (
     <div className="grid gap-6 p-5 sm:p-7">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -118,6 +163,8 @@ function ZoneDetail({ zone }: { zone: ZoneRow }) {
           <dd className="break-all font-medium">{zone.admin_email ?? '—'}</dd>
         </div>
       </dl>
+
+      {analytics ? <AnalyticsStats analytics={analytics} /> : null}
 
       {error && (
         <p role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm font-medium text-destructive">
@@ -150,19 +197,81 @@ function ZoneDetail({ zone }: { zone: ZoneRow }) {
         ) : (
           <ul className="grid gap-2">
             {staff.data?.map((member) => (
-              <li key={member.user_id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-white/50 px-4 py-3">
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold">{member.display_name || member.email}</p>
-                  <p className="truncate text-xs text-muted-foreground">{member.email}</p>
-                </div>
-                <button
-                  type="button"
-                  className={glassButton + ' h-9 px-3'}
-                  disabled={toggle.isPending}
-                  onClick={() => toggle.mutate({ userId: member.user_id, isActive: !member.is_active })}
-                >
-                  {member.is_active ? 'Deactivate' : 'Reactivate'}
-                </button>
+              <li key={member.user_id} className="rounded-xl border border-border bg-white/50 px-4 py-3">
+                {editingId === member.user_id ? (
+                  <div className="grid gap-2.5 sm:grid-cols-2">
+                    <div>
+                      <label htmlFor={`edit-name-${member.user_id}`} className="mb-1.5 block text-xs font-semibold">
+                        Name
+                      </label>
+                      <Input
+                        id={`edit-name-${member.user_id}`}
+                        value={editName}
+                        onChange={(e) => setEditName(e.target.value)}
+                        className={inputClassName}
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor={`edit-email-${member.user_id}`} className="mb-1.5 block text-xs font-semibold">
+                        Email
+                      </label>
+                      <Input
+                        id={`edit-email-${member.user_id}`}
+                        type="email"
+                        value={editEmail}
+                        onChange={(e) => setEditEmail(e.target.value)}
+                        className={inputClassName}
+                      />
+                    </div>
+                    <div className="flex gap-2 sm:col-span-2">
+                      <button
+                        type="button"
+                        className={primaryButton + ' h-9 px-4'}
+                        disabled={saveDetails.isPending}
+                        onClick={() => saveDetails.mutate()}
+                      >
+                        {saveDetails.isPending ? 'Saving…' : 'Save'}
+                      </button>
+                      <button
+                        type="button"
+                        className={glassButton + ' h-9 px-4'}
+                        disabled={saveDetails.isPending}
+                        onClick={() => setEditingId(null)}
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold">{member.display_name || member.email}</p>
+                      <p className="truncate text-xs text-muted-foreground">{member.email}</p>
+                    </div>
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        className={glassButton + ' h-9 px-3'}
+                        onClick={() => {
+                          setEditingId(member.user_id)
+                          setEditName(member.display_name || '')
+                          setEditEmail(member.email)
+                          setError(null)
+                        }}
+                      >
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        className={glassButton + ' h-9 px-3'}
+                        disabled={toggle.isPending}
+                        onClick={() => toggle.mutate({ userId: member.user_id, isActive: !member.is_active })}
+                      >
+                        {member.is_active ? 'Deactivate' : 'Reactivate'}
+                      </button>
+                    </div>
+                  </div>
+                )}
               </li>
             ))}
           </ul>
@@ -241,21 +350,30 @@ function ZoneDetail({ zone }: { zone: ZoneRow }) {
 
 export default function ZonesPage() {
   const zones = useQuery({ queryKey: ZONES_QUERY_KEY, queryFn: fetchZones })
+  const analytics = useQuery({ queryKey: ['zone-analytics'], queryFn: fetchZoneAnalytics })
+  const [tab, setTab] = useState<'analytics' | 'activation'>('analytics')
   const [search, setSearch] = useState('')
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const dialogRef = useRef<HTMLDialogElement>(null)
 
-  const filtered = useMemo(() => {
-    const term = search.trim().toLowerCase()
-    if (!term) return zones.data ?? []
-    return (zones.data ?? []).filter(
-      (zone) =>
-        (zone.zone_id_code ?? '').toLowerCase().includes(term) ||
-        zone.name.toLowerCase().includes(term),
+  const term = search.trim().toLowerCase()
+
+  const filteredAnalytics = useMemo(() => {
+    const rows = analytics.data ?? []
+    if (!term) return rows
+    return rows.filter((zone) => `${zone.zone_name} ${zone.zone_id_code ?? ''}`.toLowerCase().includes(term))
+  }, [analytics.data, term])
+
+  const filteredZones = useMemo(() => {
+    const rows = zones.data ?? []
+    if (!term) return rows
+    return rows.filter(
+      (zone) => (zone.zone_id_code ?? '').toLowerCase().includes(term) || zone.name.toLowerCase().includes(term),
     )
-  }, [zones.data, search])
+  }, [zones.data, term])
 
   const selected = (zones.data ?? []).find((zone) => zone.id === selectedId) ?? null
+  const selectedAnalytics = (analytics.data ?? []).find((zone) => zone.zone_id === selectedId)
 
   useEffect(() => {
     const dialog = dialogRef.current
@@ -265,14 +383,39 @@ export default function ZonesPage() {
     if (!selected && dialog.open) dialog.close()
   }, [selected])
 
+  const tabs = [
+    { id: 'analytics' as const, label: 'Zone Analytics' },
+    { id: 'activation' as const, label: 'Activation & Staff' },
+  ]
+
   return (
     <PageContainer className="grid gap-6 py-10">
       <header>
         <h1 className="text-3xl font-bold">Zones</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Manage activation, authorization codes and individual staff accounts for every zone.
+          Review zone performance and manage activation, authorization codes and staff accounts.
         </p>
       </header>
+
+      <div role="tablist" aria-label="Zones sections" className="flex gap-1 border-b border-border">
+        {tabs.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            role="tab"
+            aria-selected={tab === item.id}
+            onClick={() => setTab(item.id)}
+            className={
+              'px-4 py-2.5 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ' +
+              (tab === item.id
+                ? 'border-b-2 border-primary text-foreground'
+                : 'border-b-2 border-transparent text-muted-foreground hover:text-foreground')
+            }
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
 
       <GlassCard className="p-0">
         <div className="flex flex-wrap items-center justify-between gap-3 p-5">
@@ -289,11 +432,78 @@ export default function ZonesPage() {
             />
           </div>
           <p className="text-sm text-muted-foreground">
-            {zones.data?.length ?? 0} zones · {filtered.length} shown
+            {tab === 'analytics'
+              ? `${analytics.data?.length ?? 0} zones · ${filteredAnalytics.length} shown`
+              : `${zones.data?.length ?? 0} zones · ${filteredZones.length} shown`}
           </p>
         </div>
 
-        {zones.isPending ? (
+        {tab === 'analytics' ? (
+          analytics.isPending ? (
+            <p className="p-5 text-sm text-muted-foreground">Loading zone analytics…</p>
+          ) : analytics.isError ? (
+            <p className="p-5 text-sm text-destructive">Zone analytics could not be loaded.</p>
+          ) : (
+            <div className="max-h-[32rem] overflow-auto">
+              <table className="w-full min-w-[52rem] text-left text-sm">
+                <caption className="sr-only">Registration analytics for every zone</caption>
+                <thead className="sticky top-0 bg-white/90 text-muted-foreground backdrop-blur">
+                  <tr>
+                    <th scope="col" className="px-4 py-2 font-medium">Zone ID</th>
+                    <th scope="col" className="px-4 py-2 font-medium">Name</th>
+                    <th scope="col" className="px-4 py-2 text-right font-medium">Registered</th>
+                    <th scope="col" className="px-4 py-2 text-right font-medium">Paid</th>
+                    <th scope="col" className="px-4 py-2 text-right font-medium">Unpaid</th>
+                    <th scope="col" className="px-4 py-2 text-right font-medium">Managers</th>
+                    <th scope="col" className="px-4 py-2 text-right font-medium">Cell leaders</th>
+                    <th scope="col" className="px-4 py-2 font-medium">
+                      <span className="sr-only">Actions</span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredAnalytics.map((zone) => (
+                    <tr
+                      key={zone.zone_id}
+                      className={'cursor-pointer border-t border-border hover:bg-muted/40 ' + (zone.zone_id === selectedId ? 'bg-primary/5' : '')}
+                      onClick={() => setSelectedId(zone.zone_id)}
+                    >
+                      <td className="px-4 py-2 font-semibold">{zone.zone_id_code ?? '—'}</td>
+                      <td className="px-4 py-2">{zone.zone_name}</td>
+                      <td className="px-4 py-2 text-right tabular-nums">{zone.total_registered}</td>
+                      <td className="px-4 py-2 text-right tabular-nums">{zone.paid}</td>
+                      <td className="px-4 py-2 text-right tabular-nums">{zone.unpaid}</td>
+                      <td className="px-4 py-2 text-right tabular-nums">{zone.zone_managers}</td>
+                      <td className="px-4 py-2 text-right tabular-nums">{zone.cell_leaders}</td>
+                      <td className="px-4 py-2 text-right">
+                        <button
+                          type="button"
+                          className={glassButton + ' h-9 px-3'}
+                          aria-expanded={zone.zone_id === selectedId}
+                          aria-haspopup="dialog"
+                          aria-controls="zone-management-dialog"
+                          onClick={(event) => {
+                            event.stopPropagation()
+                            setSelectedId((current) => (current === zone.zone_id ? null : zone.zone_id))
+                          }}
+                        >
+                          View
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                  {filteredAnalytics.length === 0 && (
+                    <tr>
+                      <td colSpan={8} className="px-4 py-6 text-center text-muted-foreground">
+                        No zones match “{search}”.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          )
+        ) : zones.isPending ? (
           <p className="p-5 text-sm text-muted-foreground">Loading zones…</p>
         ) : zones.isError ? (
           <p className="p-5 text-sm text-destructive">Zones could not be loaded.</p>
@@ -313,7 +523,7 @@ export default function ZonesPage() {
                 </tr>
               </thead>
               <tbody>
-                {filtered.map((zone) => (
+                {filteredZones.map((zone) => (
                   <tr
                     key={zone.id}
                     className={'border-t border-border ' + (zone.id === selectedId ? 'bg-primary/5' : '')}
@@ -333,14 +543,14 @@ export default function ZonesPage() {
                         aria-expanded={zone.id === selectedId}
                         aria-haspopup="dialog"
                         aria-controls="zone-management-dialog"
-                        onClick={() => setSelectedId((current) => current === zone.id ? null : zone.id)}
+                        onClick={() => setSelectedId((current) => (current === zone.id ? null : zone.id))}
                       >
                         Manage
                       </button>
                     </td>
                   </tr>
                 ))}
-                {filtered.length === 0 && (
+                {filteredZones.length === 0 && (
                   <tr>
                     <td colSpan={5} className="px-4 py-6 text-center text-muted-foreground">
                       No zones match “{search}”.
@@ -372,15 +582,11 @@ export default function ZonesPage() {
                 <span className="flex-1 bg-[#ffd27a]" />
               </div>
               <div className="pt-1">
-                <p className="text-xs font-bold uppercase tracking-[0.16em] text-primary">
-                  Zone management
-                </p>
+                <p className="text-xs font-bold uppercase tracking-[0.16em] text-primary">Zone management</p>
                 <h2 id="zone-management-title" className="mt-1 text-xl font-bold tracking-tight sm:text-2xl">
-                  Manage zone
+                  {selected.zone_id_code ?? selected.name}
                 </h2>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  Review activation, staff access and invitation history.
-                </p>
+                <p className="mt-1 text-sm text-muted-foreground">Performance, activation, staff access and invitation history.</p>
               </div>
               <button
                 type="button"
@@ -392,7 +598,7 @@ export default function ZonesPage() {
               </button>
             </header>
             <div className="min-h-0 overflow-y-auto overscroll-contain">
-              <ZoneDetail key={selected.id} zone={selected} />
+              <ZoneDetail key={selected.id} zone={selected} analytics={selectedAnalytics} />
             </div>
           </div>
         )}

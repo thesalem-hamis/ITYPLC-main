@@ -44,7 +44,7 @@ export function BooksPanel({ isHq, zoneId }: BooksPanelProps) {
       let q = supabase
         .from('registrations')
         .select(
-          'id, first_name, surname, kingschat_username, designation, title, age_group, zone_id, registration_status, payment_status, payment_submission_id, payment_confirmed_at, registration_source, email, phone, country, guardian_email, guardian_phone, consent_acknowledged, created_at, updated_at',
+          'id, first_name, surname, kingschat_username, designation, title, age_group, zone_id, registration_status, payment_status, payment_submission_id, payment_confirmed_at, registration_source, email, phone, country, guardian_email, guardian_phone, consent_acknowledged, kingspass_status, kingspass_exported_at, created_at, updated_at',
         )
         .order('created_at', { ascending: false })
       if (zoneFilter) q = q.eq('zone_id', zoneFilter)
@@ -179,10 +179,11 @@ export function BooksPanel({ isHq, zoneId }: BooksPanelProps) {
           <table className="w-full text-sm">
             <thead className="bg-muted/50 text-left text-xs uppercase tracking-wide text-muted-foreground">
               <tr>
+                <th className="px-4 py-3">Book name</th>
                 <th className="px-4 py-3">Name</th>
                 <th className="px-4 py-3">Zone</th>
                 <th className="px-4 py-3">Designation</th>
-                <th className="px-4 py-3">Age</th>
+                <th className="px-4 py-3">Age range</th>
                 <th className="px-4 py-3">Status</th>
                 <th className="px-4 py-3">Payment</th>
                 <th className="px-4 py-3">Registered</th>
@@ -191,20 +192,21 @@ export function BooksPanel({ isHq, zoneId }: BooksPanelProps) {
             <tbody>
               {participantsQuery.isPending && (
                 <tr>
-                  <td colSpan={7} className="px-4 py-6 text-center text-muted-foreground">
+                  <td colSpan={8} className="px-4 py-6 text-center text-muted-foreground">
                     Loading participants…
                   </td>
                 </tr>
               )}
               {participantsQuery.isError && (
                 <tr>
-                  <td colSpan={7} className="px-4 py-6 text-center text-destructive">
+                  <td colSpan={8} className="px-4 py-6 text-center text-destructive">
                     Could not load participants.
                   </td>
                 </tr>
               )}
               {participants.map((r) => (
                 <tr key={r.id} className="border-t border-border/60 dark:border-white/10">
+                  <td className="px-4 py-3">ITPLC 2027 Participant Registration Book</td>
                   <td className="px-4 py-3 font-medium">{r.first_name} {r.surname}</td>
                   <td className="px-4 py-3">{zoneName(r.zone_id)}</td>
                   <td className="px-4 py-3">{r.designation ?? '—'}</td>
@@ -216,7 +218,7 @@ export function BooksPanel({ isHq, zoneId }: BooksPanelProps) {
               ))}
               {!participantsQuery.isPending && !participantsQuery.isError && participants.length === 0 && (
                 <tr>
-                  <td colSpan={7} className="px-4 py-6 text-center text-muted-foreground">
+                  <td colSpan={8} className="px-4 py-6 text-center text-muted-foreground">
                     No participants found.
                   </td>
                 </tr>

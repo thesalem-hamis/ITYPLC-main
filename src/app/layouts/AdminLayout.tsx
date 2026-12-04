@@ -35,7 +35,7 @@
 // }
 
 import { Outlet } from 'react-router-dom'
-import { BookOpen, CreditCard, FileInput, FileOutput, KeyRound, LayoutDashboard, MapPinned, Users } from 'lucide-react'
+import { CreditCard, FileInput, FileOutput, FileSpreadsheet, KeyRound, LayoutDashboard, MapPinned, Users } from 'lucide-react'
 
 import { PortalSidebar, type PortalNavItem } from '@/components/shared/PortalSidebar'
 import { paths } from '@/app/router/paths'
@@ -44,11 +44,11 @@ import { useRegistrationRealtime } from '@/features/dashboard/useRegistrationRea
 const navItems: PortalNavItem[] = [
   { to: paths.admin.root, label: 'Dashboard', shortLabel: 'Home', icon: LayoutDashboard, end: true },
   { to: paths.admin.delegates, label: 'Delegates', icon: Users },
-  { to: paths.admin.books, label: 'Books & Publications', shortLabel: 'Books', icon: BookOpen },
   { to: paths.admin.zones, label: 'Zones', icon: MapPinned },
   { to: paths.admin.payments, label: 'Payments', icon: CreditCard },
   { to: paths.admin.imports, label: 'Imports', icon: FileInput },
   { to: paths.admin.exports, label: 'Exports', icon: FileOutput },
+  { to: paths.admin.kingspass, label: 'KingsPass Export', shortLabel: 'KingsPass', icon: FileSpreadsheet },
   { to: paths.admin.toolsPass, label: 'Tools Pass', icon: KeyRound },
 ]
 

@@ -1,9 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { AlertCircle, CheckCircle2, FileCheck2, LoaderCircle, RotateCcw, ShieldCheck } from 'lucide-react'
+import { AlertCircle, CheckCircle2, Download, FileCheck2, LoaderCircle, RotateCcw, ShieldCheck } from 'lucide-react'
 import { useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
 
+import { paths } from '@/app/router/paths'
 import { PageContainer } from '@/components/shared/PageContainer'
-import { rejectZonePayment } from '@/features/allocations/api'
+import { allocateZoneSpaces, rejectZonePayment } from '@/features/allocations/api'
+import { ParticipantsExplorer } from '@/features/participants/ParticipantsExplorer'
 import {
   confirmZoneRegistrationPayment,
   createEvidenceLink,
@@ -28,6 +31,9 @@ export default function PaymentsPage() {
   const [notice, setNotice] = useState<string | null>(null)
   const [allocationByPayment, setAllocationByPayment] = useState<Record<string, string>>({})
   const [rejectionByPayment, setRejectionByPayment] = useState<Record<string, string>>({})
+  const [allocZoneId, setAllocZoneId] = useState('')
+  const [allocSpaces, setAllocSpaces] = useState('')
+  const [allocReference, setAllocReference] = useState('')
 
   const submissions = useQuery({
     queryKey: ['admin-payment-submissions'],
@@ -86,6 +92,26 @@ export default function PaymentsPage() {
       await queryClient.invalidateQueries({ queryKey: ['zone-registration-payments'] })
     },
     onError: (error) => setPageError(error instanceof Error ? error.message : 'The zone payment could not be rejected.'),
+  })
+
+  const allocateSpaces = useMutation({
+    mutationFn: () => {
+      if (!profile?.id) throw new Error('Your administrator session is unavailable.')
+      const spaces = Number(allocSpaces)
+      if (!Number.isInteger(spaces) || spaces <= 0) throw new Error('Enter a whole number of spaces greater than zero.')
+      return allocateZoneSpaces(profile.id, allocZoneId, spaces, allocReference)
+    },
+    onSuccess: async () => {
+      setNotice('Registration spaces approved and added to the zone allocation.')
+      setPageError(null)
+      setAllocSpaces('')
+      setAllocReference('')
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['zone-allocations'] }),
+        queryClient.invalidateQueries({ queryKey: ['admin-dashboard'] }),
+      ])
+    },
+    onError: (error) => setPageError(error instanceof Error ? error.message : 'The allocation could not be saved.'),
   })
 
   const activeId = selectedId && submissions.data?.some((row) => row.id === selectedId)
@@ -180,6 +206,63 @@ export default function PaymentsPage() {
           Reconcile each zone submission against its participant count and total fees. Only your final confirmation marks participants paid and issues their QR tickets.
         </p>
       </header>
+
+      <section className="grid gap-3 rounded-2xl border border-border bg-white/80 p-5">
+        <div>
+          <h2 className="text-lg font-bold">Stage A · Approve registration spaces (Espees)</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Record the number of registration spaces approved for a zone. This only records the allocation; it does not generate files or mark delegates as paid.
+          </p>
+        </div>
+        <div className="grid gap-2.5 sm:grid-cols-[minmax(12rem,20rem)_minmax(8rem,12rem)_minmax(10rem,1fr)_auto] sm:items-end">
+          <label className="grid gap-1.5 text-sm font-medium">
+            Zone
+            <select className={fieldClass} value={allocZoneId} onChange={(event) => setAllocZoneId(event.target.value)}>
+              <option value="">Select a zone…</option>
+              {zones.data
+                ? Array.from(zones.data.entries()).map(([id, name]) => (
+                    <option key={id} value={id}>
+                      {name}
+                    </option>
+                  ))
+                : null}
+            </select>
+          </label>
+          <label className="grid gap-1.5 text-sm font-medium">
+            Espees approved
+            <input
+              type="number"
+              min="1"
+              step="1"
+              placeholder="e.g. 1000"
+              value={allocSpaces}
+              onChange={(event) => setAllocSpaces(event.target.value)}
+              className={fieldClass}
+            />
+          </label>
+          <label className="grid gap-1.5 text-sm font-medium">
+            Reference (optional)
+            <input
+              maxLength={120}
+              placeholder="e.g. payment receipt 1042"
+              value={allocReference}
+              onChange={(event) => setAllocReference(event.target.value)}
+              className={fieldClass}
+            />
+          </label>
+          <button
+            type="button"
+            disabled={allocateSpaces.isPending || !allocZoneId || !allocSpaces}
+            onClick={() => allocateSpaces.mutate()}
+            className={`inline-flex h-11 items-center justify-center rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground disabled:opacity-50 ${focusRing}`}
+          >
+            {allocateSpaces.isPending ? 'Approving…' : 'Approve'}
+          </button>
+        </div>
+        <p className="text-xs text-muted-foreground">
+          Allocation limits are enforced during delegate payment confirmation. Duplicate references for the same zone are rejected.
+        </p>
+      </section>
 
       {notice ? <p role="status" className="rounded-2xl border border-emerald-600/20 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{notice}</p> : null}
       {pageError ? <p role="alert" className="rounded-2xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive">{pageError}</p> : null}
@@ -373,6 +456,25 @@ export default function PaymentsPage() {
           ) : null}
         </div>
       ) : null}
+
+      <section className="grid gap-3">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 className="text-lg font-bold">Stage B · Paid delegates</h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Only delegates whose payment is confirmed appear here. Unpaid delegates are never included in the KingsPass export.
+            </p>
+          </div>
+          <Link
+            to={paths.admin.kingspass}
+            className={`inline-flex h-11 items-center gap-2 rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground ${focusRing}`}
+          >
+            <Download aria-hidden className="size-4" />
+            Export for KingsPass
+          </Link>
+        </div>
+        <ParticipantsExplorer defaultPayment="paid" lockPayment withZoneFilter />
+      </section>
     </PageContainer>
   )
 }

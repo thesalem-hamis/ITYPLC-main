@@ -79,7 +79,7 @@ Deno.serve(async (req: Request) => {
   let query = admin
     .from("registrations")
     .select(
-      "id, first_name, surname, kingschat_username, designation, title, age_group, zone_id, payment_status, created_at",
+      "id, first_name, surname, kingschat_username, designation, title, age_group, zone_id, payment_status, kingspass_status, email, phone, created_at",
     )
     .eq("payment_status", "paid")
     .order("created_at", { ascending: true });
@@ -95,6 +95,8 @@ Deno.serve(async (req: Request) => {
     "registration_id",
     "first_name",
     "surname",
+    "phone",
+    "email",
     "kingschat_username",
     "designation",
     "title",
@@ -102,6 +104,7 @@ Deno.serve(async (req: Request) => {
     "zone_code",
     "zone_name",
     "payment_status",
+    "kingspass_status",
     "registration_date",
   ];
   const lines = [header.map(csvCell).join(",")];
@@ -112,6 +115,8 @@ Deno.serve(async (req: Request) => {
         r.id,
         r.first_name,
         r.surname,
+        r.phone,
+        r.email,
         r.kingschat_username,
         r.designation,
         r.title,
@@ -119,6 +124,7 @@ Deno.serve(async (req: Request) => {
         z?.code ?? "",
         z?.name ?? "",
         r.payment_status,
+        r.kingspass_status ?? "not_exported",
         r.created_at,
       ]
         .map(csvCell)
@@ -140,16 +146,61 @@ Deno.serve(async (req: Request) => {
     return json({ error: "Could not store the export." }, 500);
   }
 
-  await admin.from("export_batches").insert({
-    export_type: "kingspass",
-    zone_id: scopeZoneId,
-    actor_id: uid,
-    status: "completed",
-    total_rows: total,
-    exported_rows: total,
-    file_name: path,
-    completed_at: new Date().toISOString(),
-  });
+  const { data: batch } = await admin
+    .from("export_batches")
+    .insert({
+      export_type: "kingspass",
+      zone_id: scopeZoneId,
+      actor_id: uid,
+      status: "completed",
+      total_rows: total,
+      exported_rows: total,
+      file_name: path,
+      completed_at: new Date().toISOString(),
+    })
+    .select("id")
+    .single();
+  const batchId = batch?.id ?? null;
+
+  // Only after a successful upload: mark included delegates as PENDING and
+  // record per-delegate history. Never auto-mark SUCCESS.
+  const exportedIds = (rows ?? []).map((r) => r.id);
+  if (exportedIds.length > 0) {
+    const { data: changed } = await admin
+      .from("registrations")
+      .update({ kingspass_status: "pending", kingspass_exported_at: new Date().toISOString() })
+      .in("id", exportedIds)
+      .eq("kingspass_status", "not_exported")
+      .eq("payment_status", "paid")
+      .select("id");
+    for (const row of changed ?? []) {
+      await admin.from("kingspass_status_history").insert({
+        registration_id: row.id,
+        previous_status: "not_exported",
+        new_status: "pending",
+        note: "Included in KingsPass CSV export",
+        actor_id: uid,
+      });
+    }
+    if (batchId) {
+      await admin.from("export_rows").insert(
+        (rows ?? []).map((r, i) => ({
+          batch_id: batchId,
+          row_number: i + 1,
+          first_name: r.first_name,
+          surname: r.surname,
+          kingschat_username: r.kingschat_username,
+          designation: r.designation,
+          title: r.title,
+          age_group: r.age_group,
+          zone_id: r.zone_id,
+          payment_status: r.payment_status,
+          registration_source: "public",
+          registration_id: r.id,
+        })),
+      );
+    }
+  }
 
   const { data: signed } = await admin.storage.from(BUCKET).createSignedUrl(path, 120);
 

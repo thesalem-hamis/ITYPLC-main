@@ -39,6 +39,17 @@ export async function fetchZones(): Promise<ZoneRow[]> {
   return data
 }
 
+export type ZoneAnalytics = Database['public']['Views']['zone_analytics_overview']['Row']
+
+export async function fetchZoneAnalytics(): Promise<ZoneAnalytics[]> {
+  const { data, error } = await supabase
+    .from('zone_analytics_overview')
+    .select('zone_id, zone_name, zone_id_code, is_activated, total_registered, paid, unpaid, pending, cancelled, zone_managers, cell_leaders')
+    .order('total_registered', { ascending: false })
+  if (error) throw error
+  return data
+}
+
 export async function fetchZoneStaff(zoneId: string): Promise<ZoneStaff[]> {
   const { data, error } = await supabase.rpc('get_zone_staff', { p_zone_id: zoneId })
   if (error) throw error
@@ -66,6 +77,21 @@ export async function inviteZoneStaff(
 export async function setZoneStaffActive(userId: string, isActive: boolean): Promise<void> {
   const { error } = await supabase.functions.invoke('staff-set-active', {
     body: { user_id: userId, is_active: isActive },
+  })
+  if (error) throw error
+}
+
+export async function updateZoneStaff(
+  actorId: string,
+  userId: string,
+  displayName: string,
+  email: string,
+): Promise<void> {
+  const { error } = await supabase.rpc('update_zone_staff', {
+    p_actor_id: actorId,
+    p_user_id: userId,
+    p_display_name: displayName,
+    p_email: email,
   })
   if (error) throw error
 }

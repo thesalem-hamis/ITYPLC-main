@@ -18,6 +18,7 @@ export const paths = {
     payments: '/admin/payments',
     imports: '/admin/imports',
     exports: '/admin/exports',
+    kingspass: '/admin/kingspass',
     toolsPass: '/admin/tools-pass',
   },
   zone: {

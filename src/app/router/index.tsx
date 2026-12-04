@@ -10,7 +10,6 @@ import HomePage from '@/pages/public/HomePage'
 import RegistrationPage from '@/pages/public/RegistrationPage'
 import AdminDashboardPage from '@/pages/admin/AdminDashboardPage'
 import AdminLoginPage from '@/pages/admin/AdminLoginPage'
-import BooksPage from '@/pages/admin/BooksPage'
 import ExportsPage from '@/pages/admin/ExportsPage'
 import ImportsPage from '@/pages/admin/ImportsPage'
 import NotFoundPage from '@/pages/admin/NotFoundPage'
@@ -27,6 +26,7 @@ import GalleryPage from '@/pages/public/GalleryPage'
 import ZoneAddDelegatePage from '@/pages/zone/ZoneAddDelegatePage'
 import TicketPage from '@/pages/public/TicketPage'
 import ToolsPassPage from '@/pages/admin/ToolsPassPage'
+import KingsPassPage from '@/pages/admin/KingsPassPage'
 
 // Private areas sit behind RequireRole (a UX guard; Row Level Security is the
 // real enforcement).
@@ -57,11 +57,11 @@ export const router = createBrowserRouter([
     children: [
       { index: true, element: <AdminDashboardPage /> },
       { path: 'delegates', element: <ParticipantsPage /> },
-      { path: 'books', element: <BooksPage /> },
       { path: 'zones', element: <ZonesPage /> },
       { path: 'payments', element: <PaymentsPage /> },
       { path: 'imports', element: <ImportsPage /> },
       { path: 'exports', element: <ExportsPage /> },
+      { path: 'kingspass', element: <KingsPassPage /> },
       { path: 'tools-pass', element: <ToolsPassPage /> },
     ],
   },

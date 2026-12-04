@@ -51,3 +51,20 @@ export async function reverseRegistrationPayment(actorId: string, registrationId
   })
   if (error) throw error
 }
+
+/** HQ: allocate registration spaces (Espees)) directly to a zone. */
+export async function allocateZoneSpaces(
+  actorId: string,
+  zoneId: string,
+  spaces: number,
+  reference?: string,
+): Promise<string> {
+  const { data, error } = await supabase.rpc('allocate_zone_spaces', {
+    p_actor_id: actorId,
+    p_zone_id: zoneId,
+    p_spaces: spaces,
+    p_reference: reference?.trim() || null,
+  })
+  if (error) throw error
+  return data as string
+}

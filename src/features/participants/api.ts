@@ -13,6 +13,8 @@ export type ParticipantRow = {
   registration_source: string
   registration_status: string
   payment_status: string
+  kingspass_status: string
+  kingspass_exported_at: string | null
   created_at: string
   email: string | null
   phone: string | null
@@ -30,12 +32,15 @@ export interface ParticipantFilters {
   status: 'all' | 'registered' | 'pending' | 'cancelled'
   qr: 'all' | 'issued' | 'pending'
   toolsPass: 'all' | 'pending' | 'approved' | 'activated' | 'failed'
+  kingspass: 'all' | 'not_exported' | 'pending' | 'success'
+  zone: string
+  designation: string
   sort: 'newest' | 'oldest' | 'name'
   page: number
 }
 
 const SELECT_COLUMNS =
-  'id, first_name, surname, kingschat_username, designation, title, age_group, registration_source, registration_status, payment_status, created_at, email, phone, country, zone_id, zone_name, qr_status, tools_pass_status'
+  'id, first_name, surname, kingschat_username, designation, title, age_group, registration_source, registration_status, payment_status, kingspass_status, kingspass_exported_at, created_at, email, phone, country, zone_id, zone_name, qr_status, tools_pass_status'
 
 // Strip characters that have meaning in PostgREST filter syntax or LIKE patterns.
 const cleanToken = (token: string) => token.replace(/[%,()*\\_:"']/g, '')
@@ -53,6 +58,9 @@ export async function fetchParticipants(filters: ParticipantFilters): Promise<{ 
   if (filters.status !== 'all') query = query.eq('registration_status', filters.status)
   if (filters.qr !== 'all') query = query.eq('qr_status', filters.qr)
   if (filters.toolsPass !== 'all') query = query.eq('tools_pass_status', filters.toolsPass)
+  if (filters.kingspass !== 'all') query = query.eq('kingspass_status', filters.kingspass)
+  if (filters.zone && filters.zone !== 'all') query = query.eq('zone_id', filters.zone)
+  if (filters.designation && filters.designation !== 'all') query = query.eq('designation', filters.designation)
 
   // Every word must match at least one relevant delegate detail.
   for (const token of filters.search.split(/\s+/).map(cleanToken).filter(Boolean)) {

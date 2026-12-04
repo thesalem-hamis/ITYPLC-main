@@ -163,6 +163,8 @@ export type Database = {
           guardian_email: string | null
           guardian_phone: string | null
           consent_acknowledged: boolean
+          kingspass_status: string
+          kingspass_exported_at: string | null
           created_at: string
           updated_at: string
         }
@@ -186,6 +188,8 @@ export type Database = {
           guardian_email?: string | null
           guardian_phone?: string | null
           consent_acknowledged?: boolean
+          kingspass_status?: string
+          kingspass_exported_at?: string | null
           created_at?: string
           updated_at?: string
         }
@@ -209,6 +213,8 @@ export type Database = {
           guardian_email?: string | null
           guardian_phone?: string | null
           consent_acknowledged?: boolean
+          kingspass_status?: string
+          kingspass_exported_at?: string | null
           created_at?: string
           updated_at?: string
         }
@@ -617,6 +623,7 @@ export type Database = {
           zone_id: string | null
           payment_status: string | null
           registration_source: string | null
+          registration_id: string | null
           exported_at: string
         }
         Insert: {
@@ -632,6 +639,7 @@ export type Database = {
           zone_id?: string | null
           payment_status?: string | null
           registration_source?: string | null
+          registration_id?: string | null
           exported_at?: string
         }
         Update: Record<string, never>
@@ -691,6 +699,28 @@ export type Database = {
         Update: Record<string, never>
         Relationships: []
       }
+      kingspass_status_history: {
+        Row: {
+          id: string
+          registration_id: string
+          previous_status: string
+          new_status: string
+          note: string | null
+          actor_id: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          registration_id: string
+          previous_status: string
+          new_status: string
+          note?: string | null
+          actor_id?: string | null
+          created_at?: string
+        }
+        Update: Record<string, never>
+        Relationships: []
+      }
     }
     Views: {
       participant_directory: {
@@ -708,6 +738,8 @@ export type Database = {
           registration_source: string
           registration_status: string
           payment_status: string
+          kingspass_status: string
+          kingspass_exported_at: string | null
           created_at: string
           zone_id: string
           zone_name: string
@@ -729,11 +761,39 @@ export type Database = {
         }
         Relationships: []
       }
+      zone_analytics_overview: {
+        Row: {
+          zone_id: string
+          zone_name: string
+          zone_id_code: string | null
+          is_activated: boolean
+          total_registered: number
+          paid: number
+          unpaid: number
+          pending: number
+          cancelled: number
+          zone_managers: number
+          cell_leaders: number
+        }
+        Relationships: []
+      }
     }
     Functions: {
       confirm_zone_registration_payment: {
         Args: { p_actor_id: string; p_payment_id: string; p_allocated_spaces: number }
         Returns: string
+      }
+      allocate_zone_spaces: {
+        Args: { p_actor_id: string; p_zone_id: string; p_spaces: number; p_reference?: string | null }
+        Returns: string
+      }
+      set_kingspass_status: {
+        Args: { p_actor_id: string; p_registration_ids: string[]; p_status: string; p_note?: string | null }
+        Returns: number
+      }
+      update_zone_staff: {
+        Args: { p_actor_id: string; p_user_id: string; p_display_name: string; p_email: string }
+        Returns: undefined
       }
       reject_zone_registration_payment: {
         Args: { p_actor_id: string; p_payment_id: string; p_reason: string }

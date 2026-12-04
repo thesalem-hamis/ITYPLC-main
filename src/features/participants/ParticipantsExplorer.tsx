@@ -234,11 +234,14 @@ import {
   ChevronRight,
   CreditCard,
   Link2,
+  ListChecks,
+  MapPinned,
   Plus,
   QrCode,
   RefreshCw,
   Search,
   SearchX,
+  Tag,
   Upload,
   Users,
   X,
@@ -251,8 +254,10 @@ import { BLUE, NAVY } from '@/features/auth/authStyles'
 import { reverseRegistrationPayment } from '@/features/allocations/api'
 import { COUNTS_QUERY_KEY } from '@/features/dashboard/api'
 import { useAuth } from '@/lib/auth-context'
+import { supabase } from '@/lib/supabase'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { cn } from '@/lib/utils'
+import { DESIGNATIONS } from '@/types/domain'
 import { PAGE_SIZE, fetchParticipants, type ParticipantFilters, type ParticipantRow } from './api'
 
 interface ParticipantsExplorerProps {
@@ -262,6 +267,8 @@ interface ParticipantsExplorerProps {
   showPageActions?: boolean
   /** HQ only: allow reversing a confirmed delegate payment. */
   withReverseAction?: boolean
+  /** HQ only: show a zone filter. */
+  withZoneFilter?: boolean
 }
 
 const paymentLabel = (status: string) => (status === 'paid' ? 'Paid' : status === 'refunded' ? 'Refunded' : 'Unpaid')
@@ -354,6 +361,27 @@ function ToolsPassBadge({ status }: { status: string }) {
   )
 }
 
+const kingspassLabel = (status: string) =>
+  status === 'success' ? 'Success' : status === 'pending' ? 'Pending' : 'Not exported'
+
+function KingspassBadge({ status }: { status: string }) {
+  return (
+    <span
+      className={cn(
+        'inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset',
+        status === 'success'
+          ? 'bg-emerald-50 text-emerald-700 ring-emerald-600/20'
+          : status === 'pending'
+            ? 'bg-sky-50 text-sky-700 ring-sky-600/20'
+            : 'bg-slate-100 text-slate-600 ring-slate-500/15',
+      )}
+    >
+      <span aria-hidden className="size-1.5 rounded-full bg-current" />
+      {kingspassLabel(status)}
+    </span>
+  )
+}
+
 interface FilterSelectProps {
   label: string
   icon: LucideIcon
@@ -383,7 +411,7 @@ function FilterSelect({ label, icon: Icon, value, onChange, children, className 
   )
 }
 
-const TABLE_HEADINGS = ['Delegate', 'Category', 'Zone', 'Registration', 'Payment', 'QR Code', 'Tools Pass']
+const TABLE_HEADINGS = ['Delegate', 'Category', 'Zone', 'Registration', 'Payment', 'QR Code', 'Tools Pass', 'KingsPass']
 const SKELETON_ROWS = Math.min(PAGE_SIZE, 8)
 
 /**
@@ -470,26 +498,60 @@ function DelegatesSkeleton() {
 
 const pageButton = cn(pill, 'inline-flex h-9 items-center justify-center gap-1 px-3.5 text-sm font-medium transition-colors hover:bg-white disabled:opacity-50 max-sm:flex-1', focusRing)
 
-export function ParticipantsExplorer({ defaultPayment = 'all', lockPayment = false, showPageActions = false, withReverseAction = false }: ParticipantsExplorerProps) {
+export function ParticipantsExplorer({ defaultPayment = 'all', lockPayment = false, showPageActions = false, withReverseAction = false, withZoneFilter = false }: ParticipantsExplorerProps) {
   const { profile } = useAuth()
   const queryClient = useQueryClient()
   const [search, setSearch] = useState('')
   const [payment, setPayment] = useState<ParticipantFilters['payment']>(defaultPayment)
+  const [status, setStatus] = useState<ParticipantFilters['status']>('all')
   const [source, setSource] = useState<ParticipantFilters['source']>('all')
   const [qr, setQr] = useState<ParticipantFilters['qr']>('all')
   const [toolsPass, setToolsPass] = useState<ParticipantFilters['toolsPass']>('all')
+  const [kingspass, setKingspass] = useState<ParticipantFilters['kingspass']>('all')
+  const [zone, setZone] = useState<string>('all')
+  const [designation, setDesignation] = useState<string>('all')
   const [sort, setSort] = useState<ParticipantFilters['sort']>('newest')
   const [page, setPage] = useState(0)
   const debouncedSearch = useDebouncedValue(search)
 
-  // The registration-status filter was removed from the UI, so the list always includes every status.
-  const filters: ParticipantFilters = { search: debouncedSearch, payment, source, status: 'all', qr, toolsPass, sort, page }
+  const zones = useQuery({
+    queryKey: ['participant-zone-options'],
+    queryFn: async () => {
+      const { data, error } = await supabase.from('zones').select('id, name').order('name')
+      if (error) throw error
+      return data
+    },
+    enabled: withZoneFilter,
+  })
+
+  const filters: ParticipantFilters = {
+    search: debouncedSearch,
+    payment,
+    source,
+    status,
+    qr,
+    toolsPass,
+    kingspass,
+    zone: withZoneFilter ? zone : 'all',
+    designation,
+    sort,
+    page,
+  }
   const list = useQuery({ queryKey: ['participants', filters], queryFn: () => fetchParticipants(filters), placeholderData: keepPreviousData })
 
   const total = list.data?.total ?? 0
   const firstShown = total === 0 ? 0 : page * PAGE_SIZE + 1
   const lastShown = Math.min((page + 1) * PAGE_SIZE, total)
-  const filtered = debouncedSearch.trim() !== '' || payment !== defaultPayment || source !== 'all' || qr !== 'all' || toolsPass !== 'all'
+  const filtered =
+    debouncedSearch.trim() !== '' ||
+    payment !== defaultPayment ||
+    status !== 'all' ||
+    source !== 'all' ||
+    qr !== 'all' ||
+    toolsPass !== 'all' ||
+    kingspass !== 'all' ||
+    (withZoneFilter && zone !== 'all') ||
+    designation !== 'all'
   const rows = list.data?.rows ?? []
 
   const reverse = useMutation({
@@ -514,9 +576,13 @@ export function ParticipantsExplorer({ defaultPayment = 'all', lockPayment = fal
   function clearFilters() {
     setSearch('')
     setPayment(defaultPayment)
+    setStatus('all')
     setSource('all')
     setQr('all')
     setToolsPass('all')
+    setKingspass('all')
+    setZone('all')
+    setDesignation('all')
     setPage(0)
   }
 
@@ -552,13 +618,8 @@ export function ParticipantsExplorer({ defaultPayment = 'all', lockPayment = fal
       ) : null}
 
       {/* Search and filters in one row */}
-      <div
-        className={cn(
-          'grid grid-cols-2 gap-2.5',
-          lockPayment ? 'xl:grid-cols-[minmax(12rem,1fr)_repeat(4,auto)]' : 'xl:grid-cols-[minmax(12rem,1fr)_repeat(5,auto)]',
-        )}
-      >
-        <div className="relative col-span-2 xl:col-span-1">
+      <div className="flex flex-wrap gap-2.5">
+        <div className="relative w-full sm:w-64">
           <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3.5 z-10 size-4 -translate-y-1/2 text-muted-foreground" />
           <input
             type="search"
@@ -589,6 +650,21 @@ export function ParticipantsExplorer({ defaultPayment = 'all', lockPayment = fal
             <option value="refunded">Refunded</option>
           </FilterSelect>
         )}
+
+        <FilterSelect
+          label="Registration status"
+          icon={ListChecks}
+          value={status}
+          onChange={(event) => {
+            setStatus(event.target.value as ParticipantFilters['status'])
+            setPage(0)
+          }}
+        >
+          <option value="all">All registrations</option>
+          <option value="registered">Registered</option>
+          <option value="pending">Pending</option>
+          <option value="cancelled">Cancelled</option>
+        </FilterSelect>
 
         <FilterSelect
           label="Registration source"
@@ -635,12 +711,62 @@ export function ParticipantsExplorer({ defaultPayment = 'all', lockPayment = fal
           <option value="failed">Failed</option>
         </FilterSelect>
 
-        {/* With the payment filter showing there are three dropdowns, so Sort takes the last row on its own */}
+        <FilterSelect
+          label="KingsPass status"
+          icon={BadgeCheck}
+          value={kingspass}
+          onChange={(event) => {
+            setKingspass(event.target.value as ParticipantFilters['kingspass'])
+            setPage(0)
+          }}
+        >
+          <option value="all">All KingsPass</option>
+          <option value="not_exported">Not exported</option>
+          <option value="pending">Pending</option>
+          <option value="success">Success</option>
+        </FilterSelect>
+
+        <FilterSelect
+          label="Designation"
+          icon={Tag}
+          value={designation}
+          onChange={(event) => {
+            setDesignation(event.target.value)
+            setPage(0)
+          }}
+        >
+          <option value="all">All designations</option>
+          {DESIGNATIONS.map((item) => (
+            <option key={item} value={item}>
+              {item}
+            </option>
+          ))}
+        </FilterSelect>
+
+        {withZoneFilter ? (
+          <FilterSelect
+            label="Zone"
+            icon={MapPinned}
+            value={zone}
+            onChange={(event) => {
+              setZone(event.target.value)
+              setPage(0)
+            }}
+          >
+            <option value="all">All zones</option>
+            {(zones.data ?? []).map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.name}
+              </option>
+            ))}
+          </FilterSelect>
+        ) : null}
+
+        {/* Sort */}
         <FilterSelect
           label="Sort by"
           icon={ArrowUpDown}
           value={sort}
-          className={lockPayment ? undefined : 'col-span-2 xl:col-span-1'}
           onChange={(event) => {
             setSort(event.target.value as ParticipantFilters['sort'])
             setPage(0)
@@ -754,10 +880,16 @@ export function ParticipantsExplorer({ defaultPayment = 'all', lockPayment = fal
                         <QrBadge status={row.qr_status} />
                       </dd>
                     </div>
-                    <div className="col-span-2 min-w-0">
+                    <div className="min-w-0">
                       <dt className="text-xs text-muted-foreground">Tools Pass</dt>
                       <dd className="font-medium">
                         <ToolsPassBadge status={row.tools_pass_status} />
+                      </dd>
+                    </div>
+                    <div className="min-w-0">
+                      <dt className="text-xs text-muted-foreground">KingsPass</dt>
+                      <dd className="font-medium">
+                        <KingspassBadge status={row.kingspass_status} />
                       </dd>
                     </div>
                   </dl>
@@ -813,6 +945,9 @@ export function ParticipantsExplorer({ defaultPayment = 'all', lockPayment = fal
                       </td>
                       <td className="px-4 py-3">
                         <ToolsPassBadge status={row.tools_pass_status} />
+                      </td>
+                      <td className="px-4 py-3">
+                        <KingspassBadge status={row.kingspass_status} />
                       </td>
                       {withReverseAction ? (
                         <td className="px-4 py-3 text-right">
