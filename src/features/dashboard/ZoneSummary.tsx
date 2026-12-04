@@ -115,6 +115,11 @@ export function ZoneSummary() {
         <StatCard label="Total Paid" value={String(n(counts.data?.paid))} note="Payment confirmed" icon={BadgeCheck} dot={YELLOW} />
         <StatCard label="Total Unpaid" value={String(n(counts.data?.unpaid))} note="Payment still outstanding" icon={Hourglass} dot={PINK} />
       </dl>
+      <dl className="grid divide-y divide-border overflow-hidden rounded-2xl border border-border bg-white sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+        <StatCard label="Approved Spaces" value={String(n(counts.data?.approvedSpaces))} note="Allocated by HQ" icon={Users} dot={BLUE} />
+        <StatCard label="Used Spaces" value={String(n(counts.data?.usedSpaces))} note="Paid delegates" icon={BadgeCheck} dot={YELLOW} />
+        <StatCard label="Remaining Spaces" value={String(n(counts.data?.remainingSpaces))} note={n(counts.data?.remainingSpaces) === 0 ? 'Exhausted — contact HQ' : 'Available for payment confirmation'} icon={Hourglass} dot={n(counts.data?.remainingSpaces) === 0 ? PINK : BLUE} />
+      </dl>
 
       {/* Registration Breakdown (commented out for now)
       <section>

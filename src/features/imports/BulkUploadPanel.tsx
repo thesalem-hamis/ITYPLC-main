@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 
 import { COUNTS_QUERY_KEY } from '@/features/dashboard/api'
-import { fetchZoneParticipantNames, importRegistrations } from './api'
+import { fetchZoneParticipantNames, importRegistrations, type ImportRequest } from './api'
 import { parseCsv } from './csv'
 import { DoneStep } from './DoneStep'
 import { ImportStepper, type ImportStep } from './ImportStepper'
@@ -27,13 +27,19 @@ interface DoneResult {
   rejected: PreviewRow[]
 }
 
+interface BulkUploadPanelProps {
+  /** Set by HQ administrators to import into a chosen zone; zone admins omit it. */
+  zoneId?: string | null
+}
+
 /**
  * Upload -> Match columns -> Review -> Done. Nothing is saved until the last confirmation.
  * Whatever the file's headings are, the matched columns are rewritten into the approved template
  * and checked by the same validation as before, so the rules for what can be imported are unchanged.
  */
-export function BulkUploadPanel() {
+export function BulkUploadPanel({ zoneId = null }: BulkUploadPanelProps = {}) {
   const queryClient = useQueryClient()
+  const participantNamesKey = ['zone-participant-names', zoneId] as const
   const [step, setStep] = useState<ImportStep>('upload')
   const [source, setSource] = useState<Source | null>(null)
   const [mapping, setMapping] = useState<Mapping>(emptyMapping)
@@ -45,12 +51,12 @@ export function BulkUploadPanel() {
   const [matchError, setMatchError] = useState<string | null>(null)
 
   const save = useMutation({
-    mutationFn: importRegistrations,
+    mutationFn: (request: ImportRequest) => importRegistrations(request, zoneId),
     onSuccess: async () => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['participants'] }),
         queryClient.invalidateQueries({ queryKey: COUNTS_QUERY_KEY }),
-        queryClient.invalidateQueries({ queryKey: ['zone-participant-names'] }),
+        queryClient.invalidateQueries({ queryKey: participantNamesKey }),
       ])
     },
   })
@@ -103,7 +109,7 @@ export function BulkUploadPanel() {
       }
       // Duplicates are checked against everyone already in this zone. If that check fails we stop,
       // rather than risk importing people twice without review.
-      const existing = await queryClient.fetchQuery({ queryKey: ['zone-participant-names'], queryFn: fetchZoneParticipantNames, staleTime: 0 })
+      const existing = await queryClient.fetchQuery({ queryKey: participantNamesKey, queryFn: () => fetchZoneParticipantNames(zoneId), staleTime: 0 })
       setParsed({
         ...result,
         notices: [...ignoredColumnNotices(source.headers, mapping), ...result.notices],

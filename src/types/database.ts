@@ -427,6 +427,182 @@ export type Database = {
         }
         Relationships: []
       }
+      zone_registration_capacity: {
+        Row: {
+          zone_id: string
+          approved_spaces: number
+          used_spaces: number
+          updated_at: string
+        }
+        Insert: {
+          zone_id: string
+          approved_spaces?: number
+          used_spaces?: number
+          updated_at?: string
+        }
+        Update: {
+          zone_id?: string
+          approved_spaces?: number
+          used_spaces?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      zone_registration_payments: {
+        Row: {
+          id: string
+          zone_id: string
+          submitted_by: string | null
+          status: 'pending' | 'confirmed' | 'rejected'
+          amount_received: number
+          reference: string | null
+          evidence_path: string | null
+          submitted_at: string
+          confirmed_by: string | null
+          confirmed_at: string | null
+          rejection_reason: string | null
+          rejected_by: string | null
+          rejected_at: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          zone_id: string
+          submitted_by?: string | null
+          status?: 'pending' | 'confirmed' | 'rejected'
+          amount_received: number
+          reference?: string | null
+          evidence_path?: string | null
+          submitted_at?: string
+          confirmed_by?: string | null
+          confirmed_at?: string | null
+          rejection_reason?: string | null
+          rejected_by?: string | null
+          rejected_at?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          status?: 'pending' | 'confirmed' | 'rejected'
+          amount_received?: number
+          reference?: string | null
+          evidence_path?: string | null
+          confirmed_by?: string | null
+          confirmed_at?: string | null
+          rejection_reason?: string | null
+          rejected_by?: string | null
+          rejected_at?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      registration_allocations: {
+        Row: {
+          id: string
+          zone_id: string
+          payment_id: string | null
+          allocated_spaces: number
+          status: 'approved' | 'revoked'
+          reference: string | null
+          amount_received: number | null
+          approved_by: string | null
+          allocation_date: string
+          revoked_by: string | null
+          revoked_at: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          zone_id: string
+          payment_id?: string | null
+          allocated_spaces: number
+          status?: 'approved' | 'revoked'
+          reference?: string | null
+          amount_received?: number | null
+          approved_by?: string | null
+          allocation_date?: string
+          revoked_by?: string | null
+          revoked_at?: string | null
+          created_at?: string
+        }
+        Update: {
+          allocated_spaces?: number
+          status?: 'approved' | 'revoked'
+          revoked_by?: string | null
+          revoked_at?: string | null
+        }
+        Relationships: []
+      }
+      registration_allocation_transactions: {
+        Row: {
+          id: string
+          zone_id: string
+          allocation_id: string | null
+          registration_id: string | null
+          transaction_type: 'allocation' | 'deduction' | 'reversal' | 'adjustment' | 'revocation'
+          spaces_delta: number
+          balance_before: number
+          balance_after: number
+          actor_id: string | null
+          reference: string | null
+          metadata: Json
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          zone_id: string
+          allocation_id?: string | null
+          registration_id?: string | null
+          transaction_type: 'allocation' | 'deduction' | 'reversal' | 'adjustment' | 'revocation'
+          spaces_delta: number
+          balance_before: number
+          balance_after: number
+          actor_id?: string | null
+          reference?: string | null
+          metadata?: Json
+          created_at?: string
+        }
+        Update: never
+        Relationships: []
+      }
+      tools_pass_records: {
+        Row: {
+          registration_id: string
+          status: 'pending' | 'approved' | 'activated' | 'failed'
+          activation_available_at: string | null
+          approved_by: string | null
+          approved_at: string | null
+          activated_by: string | null
+          activated_at: string | null
+          failed_reason: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          registration_id: string
+          status?: 'pending' | 'approved' | 'activated' | 'failed'
+          activation_available_at?: string | null
+          approved_by?: string | null
+          approved_at?: string | null
+          activated_by?: string | null
+          activated_at?: string | null
+          failed_reason?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          status?: 'pending' | 'approved' | 'activated' | 'failed'
+          activation_available_at?: string | null
+          approved_by?: string | null
+          approved_at?: string | null
+          activated_by?: string | null
+          activated_at?: string | null
+          failed_reason?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
       export_rows: {
         Row: {
           id: string
@@ -461,9 +637,120 @@ export type Database = {
         Update: Record<string, never>
         Relationships: []
       }
+      import_batches: {
+        Row: {
+          id: string
+          zone_id: string
+          actor_id: string | null
+          source: string
+          file_name: string
+          status: string
+          total_rows: number
+          valid_rows: number
+          error_rows: number
+          imported_rows: number
+          created_at: string
+          completed_at: string | null
+        }
+        Insert: {
+          id?: string
+          zone_id: string
+          actor_id?: string | null
+          source?: string
+          file_name: string
+          status?: string
+          total_rows?: number
+          valid_rows?: number
+          error_rows?: number
+          imported_rows?: number
+          created_at?: string
+          completed_at?: string | null
+        }
+        Update: Record<string, never>
+        Relationships: []
+      }
+      import_rows: {
+        Row: {
+          id: string
+          batch_id: string
+          row_number: number
+          first_name: string | null
+          surname: string | null
+          kingschat_username: string | null
+          designation: string | null
+          title: string | null
+          age_group: string | null
+          zone_id: string | null
+          payment_status: string | null
+          registration_source: string
+          status: string
+          error_message: string | null
+          created_at: string
+        }
+        Insert: Record<string, never>
+        Update: Record<string, never>
+        Relationships: []
+      }
     }
-    Views: { [_ in never]: never }
+    Views: {
+      participant_directory: {
+        Row: {
+          id: string
+          first_name: string
+          surname: string
+          title: string | null
+          designation: string | null
+          age_group: string | null
+          email: string | null
+          phone: string | null
+          country: string | null
+          kingschat_username: string | null
+          registration_source: string
+          registration_status: string
+          payment_status: string
+          created_at: string
+          zone_id: string
+          zone_name: string
+          qr_status: string
+          tools_pass_status: string
+        }
+        Relationships: []
+      }
+      zone_allocation_overview: {
+        Row: {
+          zone_id: string
+          zone_name: string
+          zone_id_code: string | null
+          approved_spaces: number
+          used_spaces: number
+          remaining_spaces: number
+          confirmed_amount: number
+          confirmed_payments: number
+        }
+        Relationships: []
+      }
+    }
     Functions: {
+      confirm_zone_registration_payment: {
+        Args: { p_actor_id: string; p_payment_id: string; p_allocated_spaces: number }
+        Returns: string
+      }
+      reject_zone_registration_payment: {
+        Args: { p_actor_id: string; p_payment_id: string; p_reason: string }
+        Returns: undefined
+      }
+      reverse_registration_payment: {
+        Args: { p_actor_id: string; p_registration_id: string; p_reason: string }
+        Returns: boolean
+      }
+      tools_pass_approve: {
+        Args: { p_actor_id: string; p_registration_ids: string[]; p_activation_available_at?: string | null }
+        Returns: number
+      }
+      tools_pass_activate: {
+        Args: { p_actor_id: string; p_registration_ids: string[] }
+        Returns: number
+      }
       current_app_role: { Args: Record<PropertyKey, never>; Returns: string }
       current_app_zone_id: { Args: Record<PropertyKey, never>; Returns: string }
       is_hq_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
@@ -475,6 +762,7 @@ export type Database = {
           p_rows_in_file: number
           p_rows_rejected: number
           p_rows_skipped: number
+          p_zone_id?: string | null
         }
         Returns: { batch_id: string; rows_imported: number }[]
       }

@@ -35,7 +35,7 @@
 // }
 
 import { Outlet } from 'react-router-dom'
-import { BookOpen, CreditCard, FileInput, FileOutput, LayoutDashboard, MapPinned, Users } from 'lucide-react'
+import { BookOpen, CreditCard, FileInput, FileOutput, KeyRound, LayoutDashboard, MapPinned, Users } from 'lucide-react'
 
 import { PortalSidebar, type PortalNavItem } from '@/components/shared/PortalSidebar'
 import { paths } from '@/app/router/paths'
@@ -49,6 +49,7 @@ const navItems: PortalNavItem[] = [
   { to: paths.admin.payments, label: 'Payments', icon: CreditCard },
   { to: paths.admin.imports, label: 'Imports', icon: FileInput },
   { to: paths.admin.exports, label: 'Exports', icon: FileOutput },
+  { to: paths.admin.toolsPass, label: 'Tools Pass', icon: KeyRound },
 ]
 
 export function AdminLayout() {

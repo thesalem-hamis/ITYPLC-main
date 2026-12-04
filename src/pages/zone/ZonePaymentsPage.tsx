@@ -9,11 +9,13 @@ import {
   fetchSubmissionParticipants,
   fetchZonePaymentParticipants,
   runPaymentWorkflow,
+  submitZoneRegistrationPayment,
   updateParticipantEmail,
   uploadPaymentEvidence,
   type PaymentSubmission,
 } from '@/features/payments/api'
 import { useAuth } from '@/lib/auth-context'
+import { supabase } from '@/lib/supabase'
 
 const focusRing = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
 const fieldClass = 'h-11 w-full rounded-xl border border-border bg-background px-3 text-sm outline-none focus:border-primary focus:ring-4 focus:ring-primary/10'
@@ -31,6 +33,9 @@ export default function ZonePaymentsPage() {
   const [emailDraft, setEmailDraft] = useState('')
   const [formError, setFormError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+  const [zonePaymentAmount, setZonePaymentAmount] = useState('')
+  const [zonePaymentReference, setZonePaymentReference] = useState('')
+  const [zonePaymentEvidence, setZonePaymentEvidence] = useState<File | null>(null)
 
   const participants = useQuery({
     queryKey: ['zone-payment-participants', editingSubmission],
@@ -39,6 +44,17 @@ export default function ZonePaymentsPage() {
   const submissions = useQuery({
     queryKey: ['zone-payment-submissions'],
     queryFn: () => fetchPaymentSubmissions(),
+  })
+  const zonePayments = useQuery({
+    queryKey: ['zone-registration-payments'],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('zone_registration_payments')
+        .select('*')
+        .order('submitted_at', { ascending: false })
+      if (error) throw error
+      return data
+    },
   })
 
   const selectedRows = useMemo(
@@ -61,6 +77,32 @@ export default function ZonePaymentsPage() {
       await queryClient.invalidateQueries({ queryKey: ['zone-payment-participants'] })
     },
     onError: (error) => setFormError(error instanceof Error ? error.message : 'Participant email could not be updated.'),
+  })
+
+  const submitZonePayment = useMutation({
+    mutationFn: async () => {
+      if (!profile?.zone_id || !profile.id) throw new Error('Your account is not assigned to a zone.')
+      const amount = Number(zonePaymentAmount)
+      if (!Number.isFinite(amount) || amount < 0) throw new Error('Enter a valid payment amount.')
+      if (!zonePaymentEvidence) throw new Error('Upload payment evidence.')
+      const evidencePath = await uploadPaymentEvidence(profile.zone_id, zonePaymentEvidence)
+      return submitZoneRegistrationPayment({
+        zoneId: profile.zone_id,
+        submittedBy: profile.id,
+        amountReceived: amount,
+        reference: zonePaymentReference,
+        evidencePath,
+      })
+    },
+    onSuccess: async () => {
+      setZonePaymentAmount('')
+      setZonePaymentReference('')
+      setZonePaymentEvidence(null)
+      setFormError(null)
+      setNotice('Registration payment submitted to HQ for confirmation.')
+      await queryClient.invalidateQueries({ queryKey: ['zone-registration-payments'] })
+    },
+    onError: (error) => setFormError(error instanceof Error ? error.message : 'The zone payment could not be submitted.'),
   })
 
   const submit = useMutation({
@@ -159,6 +201,45 @@ export default function ZonePaymentsPage() {
 
       {notice ? <p role="status" className="rounded-2xl border border-emerald-600/20 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{notice}</p> : null}
       {formError ? <p role="alert" className="rounded-2xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive">{formError}</p> : null}
+
+      <section className="grid gap-4 rounded-2xl border border-border bg-white/80 p-4 sm:p-5">
+        <div>
+          <h2 className="font-semibold">Submit zone registration payment</h2>
+          <p className="mt-1 text-sm text-muted-foreground">HQ must verify this payment before registration spaces are allocated.</p>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <label className="grid gap-1.5 text-sm font-medium">
+            Amount received
+            <input type="number" min="0" step="0.01" className={fieldClass} value={zonePaymentAmount} onChange={(event) => setZonePaymentAmount(event.target.value)} />
+          </label>
+          <label className="grid gap-1.5 text-sm font-medium">
+            Payment reference
+            <input className={fieldClass} maxLength={200} value={zonePaymentReference} onChange={(event) => setZonePaymentReference(event.target.value)} />
+          </label>
+          <label className="grid gap-1.5 text-sm font-medium">
+            Payment evidence
+            <input type="file" accept="application/pdf,image/jpeg,image/png" className={fieldClass} onChange={(event) => setZonePaymentEvidence(event.target.files?.[0] ?? null)} />
+          </label>
+        </div>
+        <button
+          type="button"
+          disabled={submitZonePayment.isPending}
+          onClick={() => submitZonePayment.mutate()}
+          className={`h-11 w-fit rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground disabled:opacity-50 ${focusRing}`}
+        >
+          {submitZonePayment.isPending ? 'Submitting…' : 'Submit to HQ'}
+        </button>
+        {zonePayments.data?.length ? (
+          <div className="grid gap-2 border-t border-border pt-3">
+            {zonePayments.data.slice(0, 5).map((payment) => (
+              <p key={payment.id} className="text-sm text-muted-foreground">
+                {payment.amount_received} Espees · {payment.status === 'confirmed' ? 'Confirmed by HQ' : payment.status === 'rejected' ? 'Rejected' : 'Awaiting HQ verification'}
+                {payment.reference ? ` · ${payment.reference}` : ''}
+              </p>
+            ))}
+          </div>
+        ) : null}
+      </section>
 
       <form onSubmit={handleSubmit} className="grid gap-5">
         <section className="overflow-hidden rounded-2xl border border-border bg-white/80">

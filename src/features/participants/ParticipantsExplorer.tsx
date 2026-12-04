@@ -225,15 +225,17 @@
 // }
 
 
-import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   ArrowUpDown,
+  BadgeCheck,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
   CreditCard,
   Link2,
   Plus,
+  QrCode,
   RefreshCw,
   Search,
   SearchX,
@@ -246,18 +248,37 @@ import { useState, type ChangeEvent, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { paths } from '@/app/router/paths'
 import { BLUE, NAVY } from '@/features/auth/authStyles'
+import { reverseRegistrationPayment } from '@/features/allocations/api'
+import { COUNTS_QUERY_KEY } from '@/features/dashboard/api'
+import { useAuth } from '@/lib/auth-context'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { cn } from '@/lib/utils'
-import { PAGE_SIZE, fetchParticipants, type ParticipantFilters } from './api'
+import { PAGE_SIZE, fetchParticipants, type ParticipantFilters, type ParticipantRow } from './api'
 
 interface ParticipantsExplorerProps {
   defaultPayment?: ParticipantFilters['payment']
   /** Hide the payment filter so the list stays on defaultPayment (used by the Payments page). */
   lockPayment?: boolean
   showPageActions?: boolean
+  /** HQ only: allow reversing a confirmed delegate payment. */
+  withReverseAction?: boolean
 }
 
 const paymentLabel = (status: string) => (status === 'paid' ? 'Paid' : status === 'refunded' ? 'Refunded' : 'Unpaid')
+
+const registrationLabel = (status: string) =>
+  status === 'registered' ? 'Registered' : status === 'cancelled' ? 'Cancelled' : status === 'pending' ? 'Pending' : status
+
+const qrLabel = (status: string) => (status === 'issued' ? 'Issued' : 'Pending')
+
+const toolsPassLabel = (status: string) =>
+  status === 'approved'
+    ? 'Approved'
+    : status === 'activated'
+      ? 'Activated'
+      : status === 'failed'
+        ? 'Failed'
+        : 'Pending approval'
 
 const focusRing = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
 const pill = 'rounded-full border border-border bg-white/80 backdrop-blur-xl'
@@ -276,6 +297,59 @@ function PaymentBadge({ status }: { status: string }) {
     >
       <span aria-hidden className="size-1.5 rounded-full bg-current" />
       {paymentLabel(status)}
+    </span>
+  )
+}
+
+function RegistrationBadge({ status }: { status: string }) {
+  return (
+    <span
+      className={cn(
+        'inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset',
+        status === 'registered'
+          ? 'bg-sky-50 text-sky-700 ring-sky-600/20'
+          : status === 'cancelled'
+            ? 'bg-rose-50 text-rose-700 ring-rose-600/15'
+            : 'bg-amber-50 text-amber-700 ring-amber-600/15',
+      )}
+    >
+      <span aria-hidden className="size-1.5 rounded-full bg-current" />
+      {registrationLabel(status)}
+    </span>
+  )
+}
+
+function QrBadge({ status }: { status: string }) {
+  const issued = status === 'issued'
+  return (
+    <span
+      className={cn(
+        'inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset',
+        issued ? 'bg-emerald-50 text-emerald-700 ring-emerald-600/20' : 'bg-slate-100 text-slate-600 ring-slate-500/15',
+      )}
+    >
+      <span aria-hidden className="size-1.5 rounded-full bg-current" />
+      {qrLabel(status)}
+    </span>
+  )
+}
+
+function ToolsPassBadge({ status }: { status: string }) {
+  return (
+    <span
+      className={cn(
+        'inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset',
+        status === 'activated'
+          ? 'bg-emerald-50 text-emerald-700 ring-emerald-600/20'
+          : status === 'approved'
+            ? 'bg-sky-50 text-sky-700 ring-sky-600/20'
+            : status === 'failed'
+              ? 'bg-rose-50 text-rose-700 ring-rose-600/15'
+              : 'bg-slate-100 text-slate-600 ring-slate-500/15',
+      )}
+    >
+      <span aria-hidden className="size-1.5 rounded-full bg-current" />
+      {toolsPassLabel(status)}
     </span>
   )
 }
@@ -309,7 +383,7 @@ function FilterSelect({ label, icon: Icon, value, onChange, children, className 
   )
 }
 
-const TABLE_HEADINGS = ['Delegate', 'Phone', 'KingsChat', 'Designation / Age', 'Status']
+const TABLE_HEADINGS = ['Delegate', 'Category', 'Zone', 'Registration', 'Payment', 'QR Code', 'Tools Pass']
 const SKELETON_ROWS = Math.min(PAGE_SIZE, 8)
 
 /**
@@ -396,28 +470,53 @@ function DelegatesSkeleton() {
 
 const pageButton = cn(pill, 'inline-flex h-9 items-center justify-center gap-1 px-3.5 text-sm font-medium transition-colors hover:bg-white disabled:opacity-50 max-sm:flex-1', focusRing)
 
-export function ParticipantsExplorer({ defaultPayment = 'all', lockPayment = false, showPageActions = false }: ParticipantsExplorerProps) {
+export function ParticipantsExplorer({ defaultPayment = 'all', lockPayment = false, showPageActions = false, withReverseAction = false }: ParticipantsExplorerProps) {
+  const { profile } = useAuth()
+  const queryClient = useQueryClient()
   const [search, setSearch] = useState('')
   const [payment, setPayment] = useState<ParticipantFilters['payment']>(defaultPayment)
   const [source, setSource] = useState<ParticipantFilters['source']>('all')
+  const [qr, setQr] = useState<ParticipantFilters['qr']>('all')
+  const [toolsPass, setToolsPass] = useState<ParticipantFilters['toolsPass']>('all')
   const [sort, setSort] = useState<ParticipantFilters['sort']>('newest')
   const [page, setPage] = useState(0)
   const debouncedSearch = useDebouncedValue(search)
 
   // The registration-status filter was removed from the UI, so the list always includes every status.
-  const filters: ParticipantFilters = { search: debouncedSearch, payment, source, status: 'all', sort, page }
+  const filters: ParticipantFilters = { search: debouncedSearch, payment, source, status: 'all', qr, toolsPass, sort, page }
   const list = useQuery({ queryKey: ['participants', filters], queryFn: () => fetchParticipants(filters), placeholderData: keepPreviousData })
 
   const total = list.data?.total ?? 0
   const firstShown = total === 0 ? 0 : page * PAGE_SIZE + 1
   const lastShown = Math.min((page + 1) * PAGE_SIZE, total)
-  const filtered = debouncedSearch.trim() !== '' || payment !== defaultPayment || source !== 'all'
+  const filtered = debouncedSearch.trim() !== '' || payment !== defaultPayment || source !== 'all' || qr !== 'all' || toolsPass !== 'all'
   const rows = list.data?.rows ?? []
+
+  const reverse = useMutation({
+    mutationFn: ({ id, reason }: { id: string; reason: string }) => {
+      if (!profile?.id) throw new Error('Your administrator session is unavailable.')
+      return reverseRegistrationPayment(profile.id, id, reason)
+    },
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['participants'] }),
+        queryClient.invalidateQueries({ queryKey: ['zone-allocations'] }),
+        queryClient.invalidateQueries({ queryKey: COUNTS_QUERY_KEY }),
+      ])
+    },
+  })
+
+  function askReverse(row: ParticipantRow) {
+    const reason = window.prompt(`Reason for reversing the confirmed payment for ${row.first_name} ${row.surname}:`, '')
+    if (reason && reason.trim()) reverse.mutate({ id: row.id, reason: reason.trim() })
+  }
 
   function clearFilters() {
     setSearch('')
     setPayment(defaultPayment)
     setSource('all')
+    setQr('all')
+    setToolsPass('all')
     setPage(0)
   }
 
@@ -456,7 +555,7 @@ export function ParticipantsExplorer({ defaultPayment = 'all', lockPayment = fal
       <div
         className={cn(
           'grid grid-cols-2 gap-2.5',
-          lockPayment ? 'xl:grid-cols-[minmax(12rem,1fr)_repeat(2,auto)]' : 'xl:grid-cols-[minmax(12rem,1fr)_repeat(3,auto)]',
+          lockPayment ? 'xl:grid-cols-[minmax(12rem,1fr)_repeat(4,auto)]' : 'xl:grid-cols-[minmax(12rem,1fr)_repeat(5,auto)]',
         )}
       >
         <div className="relative col-span-2 xl:col-span-1">
@@ -506,6 +605,36 @@ export function ParticipantsExplorer({ defaultPayment = 'all', lockPayment = fal
           <option value="zone_bulk_upload">Bulk upload only</option>
         </FilterSelect>
 
+        <FilterSelect
+          label="QR code status"
+          icon={QrCode}
+          value={qr}
+          onChange={(event) => {
+            setQr(event.target.value as ParticipantFilters['qr'])
+            setPage(0)
+          }}
+        >
+          <option value="all">All QR codes</option>
+          <option value="issued">QR issued</option>
+          <option value="pending">QR pending</option>
+        </FilterSelect>
+
+        <FilterSelect
+          label="Tools Pass status"
+          icon={BadgeCheck}
+          value={toolsPass}
+          onChange={(event) => {
+            setToolsPass(event.target.value as ParticipantFilters['toolsPass'])
+            setPage(0)
+          }}
+        >
+          <option value="all">All Tools Pass</option>
+          <option value="pending">Pending approval</option>
+          <option value="approved">Approved</option>
+          <option value="activated">Activated</option>
+          <option value="failed">Failed</option>
+        </FilterSelect>
+
         {/* With the payment filter showing there are three dropdowns, so Sort takes the last row on its own */}
         <FilterSelect
           label="Sort by"
@@ -522,6 +651,12 @@ export function ParticipantsExplorer({ defaultPayment = 'all', lockPayment = fal
           <option value="name">Name</option>
         </FilterSelect>
       </div>
+
+      {reverse.isError ? (
+        <p role="alert" className="rounded-2xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm font-medium text-destructive">
+          The payment could not be reversed. Please try again.
+        </p>
+      ) : null}
 
       {/* Table card */}
       <div
@@ -600,23 +735,43 @@ export function ParticipantsExplorer({ defaultPayment = 'all', lockPayment = fal
 
                   <dl className="grid grid-cols-2 gap-x-4 gap-y-2.5 text-sm">
                     <div className="min-w-0">
-                      <dt className="text-xs text-muted-foreground">Phone</dt>
-                      <dd className="font-medium break-all">{row.phone ?? '—'}</dd>
+                      <dt className="text-xs text-muted-foreground">Category</dt>
+                      <dd className="font-medium break-words">{row.designation ?? '—'}</dd>
                     </div>
                     <div className="min-w-0">
-                      <dt className="text-xs text-muted-foreground">KingsChat</dt>
-                      <dd className="font-medium break-all">@{row.kingschat_username}</dd>
+                      <dt className="text-xs text-muted-foreground">Zone</dt>
+                      <dd className="font-medium break-words">{row.zone_name}</dd>
                     </div>
                     <div className="min-w-0">
-                      <dt className="text-xs text-muted-foreground">Designation</dt>
-                      <dd className="font-medium break-words">{row.designation}</dd>
+                      <dt className="text-xs text-muted-foreground">Registration</dt>
+                      <dd className="font-medium">
+                        <RegistrationBadge status={row.registration_status} />
+                      </dd>
                     </div>
                     <div className="min-w-0">
-                      <dt className="text-xs text-muted-foreground">Age range</dt>
-                      <dd className="font-medium">{row.age_group}</dd>
+                      <dt className="text-xs text-muted-foreground">QR code</dt>
+                      <dd className="font-medium">
+                        <QrBadge status={row.qr_status} />
+                      </dd>
+                    </div>
+                    <div className="col-span-2 min-w-0">
+                      <dt className="text-xs text-muted-foreground">Tools Pass</dt>
+                      <dd className="font-medium">
+                        <ToolsPassBadge status={row.tools_pass_status} />
+                      </dd>
                     </div>
                   </dl>
 
+                  {withReverseAction && row.payment_status === 'paid' ? (
+                    <button
+                      type="button"
+                      disabled={reverse.isPending}
+                      onClick={() => askReverse(row)}
+                      className="w-fit rounded-full border border-destructive/40 px-3 py-1.5 text-xs font-semibold text-destructive hover:bg-destructive/5 disabled:opacity-50"
+                    >
+                      Reverse payment
+                    </button>
+                  ) : null}
                 </li>
               ))}
             </ul>
@@ -632,6 +787,11 @@ export function ParticipantsExplorer({ defaultPayment = 'all', lockPayment = fal
                         {heading}
                       </th>
                     ))}
+                    {withReverseAction ? (
+                      <th scope="col" className="px-4 py-2.5 font-medium whitespace-nowrap">
+                        <span className="sr-only">Action</span>
+                      </th>
+                    ) : null}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
@@ -640,15 +800,34 @@ export function ParticipantsExplorer({ defaultPayment = 'all', lockPayment = fal
                       <td className="px-4 py-3 font-semibold whitespace-nowrap" style={{ color: NAVY }}>
                         {row.title} {row.first_name} {row.surname}
                       </td>
-                      <td className="px-4 py-3 whitespace-nowrap tabular-nums">{row.phone ?? '—'}</td>
-                      <td className="px-4 py-3 whitespace-nowrap text-muted-foreground">@{row.kingschat_username}</td>
-                      <td className="px-4 py-3 whitespace-nowrap">
-                        {row.designation}
-                        <span className="block text-xs text-muted-foreground">{row.age_group}</span>
+                      <td className="px-4 py-3">{row.designation ?? '—'}</td>
+                      <td className="px-4 py-3">{row.zone_name}</td>
+                      <td className="px-4 py-3">
+                        <RegistrationBadge status={row.registration_status} />
                       </td>
                       <td className="px-4 py-3">
                         <PaymentBadge status={row.payment_status} />
                       </td>
+                      <td className="px-4 py-3">
+                        <QrBadge status={row.qr_status} />
+                      </td>
+                      <td className="px-4 py-3">
+                        <ToolsPassBadge status={row.tools_pass_status} />
+                      </td>
+                      {withReverseAction ? (
+                        <td className="px-4 py-3 text-right">
+                          {row.payment_status === 'paid' ? (
+                            <button
+                              type="button"
+                              disabled={reverse.isPending}
+                              onClick={() => askReverse(row)}
+                              className="rounded-full border border-destructive/40 px-3 py-1.5 text-xs font-semibold text-destructive hover:bg-destructive/5 disabled:opacity-50"
+                            >
+                              Reverse
+                            </button>
+                          ) : null}
+                        </td>
+                      ) : null}
                     </tr>
                   ))}
                 </tbody>

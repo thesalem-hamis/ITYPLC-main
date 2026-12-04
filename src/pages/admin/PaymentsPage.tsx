@@ -3,13 +3,16 @@ import { AlertCircle, CheckCircle2, FileCheck2, LoaderCircle, RotateCcw, ShieldC
 import { useMemo, useState } from 'react'
 
 import { PageContainer } from '@/components/shared/PageContainer'
+import { rejectZonePayment } from '@/features/allocations/api'
 import {
+  confirmZoneRegistrationPayment,
   createEvidenceLink,
   fetchEmailRetrySubmissions,
   fetchPaymentSubmissions,
   fetchSubmissionParticipants,
   runPaymentWorkflow,
 } from '@/features/payments/api'
+import { useAuth } from '@/lib/auth-context'
 import { supabase } from '@/lib/supabase'
 
 const focusRing = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
@@ -17,11 +20,14 @@ const fieldClass = 'min-h-11 w-full rounded-xl border border-border bg-backgroun
 
 export default function PaymentsPage() {
   const queryClient = useQueryClient()
+  const { profile } = useAuth()
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [correctionReason, setCorrectionReason] = useState('')
   const [verified, setVerified] = useState(false)
   const [pageError, setPageError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+  const [allocationByPayment, setAllocationByPayment] = useState<Record<string, string>>({})
+  const [rejectionByPayment, setRejectionByPayment] = useState<Record<string, string>>({})
 
   const submissions = useQuery({
     queryKey: ['admin-payment-submissions'],
@@ -38,6 +44,48 @@ export default function PaymentsPage() {
   const emailRetries = useQuery({
     queryKey: ['admin-payment-email-retries'],
     queryFn: fetchEmailRetrySubmissions,
+  })
+  const zonePayments = useQuery({
+    queryKey: ['zone-registration-payments'],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('zone_registration_payments')
+        .select('*')
+        .order('submitted_at', { ascending: false })
+      if (error) throw error
+      return data
+    },
+  })
+
+  const confirmZonePayment = useMutation({
+    mutationFn: ({ paymentId, spaces }: { paymentId: string; spaces: number }) => {
+      if (!profile?.id) throw new Error('Your administrator session is unavailable.')
+      return confirmZoneRegistrationPayment(profile.id, paymentId, spaces)
+    },
+    onSuccess: async () => {
+      setNotice('Zone payment confirmed and registration spaces allocated.')
+      setPageError(null)
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['zone-registration-payments'] }),
+        queryClient.invalidateQueries({ queryKey: ['registration-counts'] }),
+        queryClient.invalidateQueries({ queryKey: ['zone-registration-capacity'] }),
+      ])
+    },
+    onError: (error) => setPageError(error instanceof Error ? error.message : 'The zone payment could not be confirmed.'),
+  })
+
+  const rejectZonePaymentMutation = useMutation({
+    mutationFn: ({ paymentId, reason }: { paymentId: string; reason: string }) => {
+      if (!profile?.id) throw new Error('Your administrator session is unavailable.')
+      return rejectZonePayment(profile.id, paymentId, reason)
+    },
+    onSuccess: async () => {
+      setNotice('Zone payment rejected. The zone has been notified to resubmit.')
+      setPageError(null)
+      setRejectionByPayment({})
+      await queryClient.invalidateQueries({ queryKey: ['zone-registration-payments'] })
+    },
+    onError: (error) => setPageError(error instanceof Error ? error.message : 'The zone payment could not be rejected.'),
   })
 
   const activeId = selectedId && submissions.data?.some((row) => row.id === selectedId)
@@ -135,6 +183,74 @@ export default function PaymentsPage() {
 
       {notice ? <p role="status" className="rounded-2xl border border-emerald-600/20 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{notice}</p> : null}
       {pageError ? <p role="alert" className="rounded-2xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive">{pageError}</p> : null}
+
+      <section className="grid gap-3 rounded-2xl border border-border bg-white/80 p-4 sm:p-5">
+        <div>
+          <h2 className="text-lg font-bold">Zone registration payments</h2>
+          <p className="mt-1 text-sm text-muted-foreground">Confirm money received, then allocate registration spaces to the zone.</p>
+        </div>
+        {zonePayments.isError ? <p role="alert" className="text-sm text-destructive">Zone payments could not be loaded.</p> : null}
+        {zonePayments.isPending ? <p className="text-sm text-muted-foreground">Loading zone payments…</p> : null}
+        {zonePayments.data?.length === 0 ? <p className="text-sm text-muted-foreground">No zone registration payments have been submitted.</p> : null}
+        {zonePayments.data?.map((payment) => {
+          const spaces = Number(allocationByPayment[payment.id] ?? '')
+          return (
+            <article key={payment.id} className="grid gap-3 rounded-xl border border-border p-4 sm:grid-cols-[1fr_auto] sm:items-end">
+              <div>
+                <p className="font-semibold">{zones.data?.get(payment.zone_id) ?? 'Zone'} · {payment.amount_received} Espees</p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {payment.reference ?? 'No payment reference'} · {new Date(payment.submitted_at).toLocaleString()} · {payment.status}
+                </p>
+              </div>
+              {payment.status === 'pending' ? (
+                <div className="flex flex-wrap items-end gap-2">
+                  <label className="grid gap-1 text-xs font-medium">
+                    Spaces
+                    <input
+                      type="number"
+                      min="1"
+                      step="1"
+                      value={allocationByPayment[payment.id] ?? ''}
+                      onChange={(event) => setAllocationByPayment((current) => ({ ...current, [payment.id]: event.target.value }))}
+                      className={`${fieldClass} w-28`}
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    disabled={confirmZonePayment.isPending || !Number.isInteger(spaces) || spaces <= 0}
+                    onClick={() => confirmZonePayment.mutate({ paymentId: payment.id, spaces })}
+                    className={`inline-flex h-11 items-center rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-50 ${focusRing}`}
+                  >
+                    Confirm & allocate
+                  </button>
+                  <label className="grid gap-1 text-xs font-medium">
+                    Reject reason
+                    <input
+                      maxLength={500}
+                      placeholder="What must the zone fix?"
+                      value={rejectionByPayment[payment.id] ?? ''}
+                      onChange={(event) => setRejectionByPayment((current) => ({ ...current, [payment.id]: event.target.value }))}
+                      className={`${fieldClass} w-56`}
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    disabled={rejectZonePaymentMutation.isPending || !(rejectionByPayment[payment.id] ?? '').trim()}
+                    onClick={() => rejectZonePaymentMutation.mutate({ paymentId: payment.id, reason: (rejectionByPayment[payment.id] ?? '').trim() })}
+                    className={`inline-flex h-11 items-center rounded-full border border-destructive/40 px-4 text-sm font-semibold text-destructive hover:bg-destructive/5 disabled:opacity-50 ${focusRing}`}
+                  >
+                    Reject
+                  </button>
+                </div>
+              ) : (
+                <span className={`text-sm font-semibold ${payment.status === 'rejected' ? 'text-rose-700' : 'text-emerald-700'}`}>
+                  {payment.status === 'rejected' ? 'Rejected' : 'Confirmed'}
+                </span>
+              )}
+            </article>
+          )
+        })}
+      </section>
 
       {emailRetries.data && emailRetries.data.length > 0 ? (
         <section className="grid gap-3 rounded-2xl border border-amber-700/20 bg-amber-50/60 p-4 sm:p-5">

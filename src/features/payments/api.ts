@@ -177,6 +177,42 @@ export async function runPaymentWorkflow(
   return data
 }
 
+export async function submitZoneRegistrationPayment(input: {
+  zoneId: string
+  submittedBy: string
+  amountReceived: number
+  reference?: string
+  evidencePath?: string
+}) {
+  const { data, error } = await supabase
+    .from('zone_registration_payments')
+    .insert({
+      zone_id: input.zoneId,
+      submitted_by: input.submittedBy,
+      amount_received: input.amountReceived,
+      reference: input.reference?.trim() || null,
+      evidence_path: input.evidencePath || null,
+    })
+    .select('id')
+    .single()
+  if (error) throw error
+  return data.id
+}
+
+export async function confirmZoneRegistrationPayment(
+  actorId: string,
+  paymentId: string,
+  allocatedSpaces: number,
+) {
+  const { data, error } = await supabase.rpc('confirm_zone_registration_payment', {
+    p_actor_id: actorId,
+    p_payment_id: paymentId,
+    p_allocated_spaces: allocatedSpaces,
+  })
+  if (error) throw error
+  return data
+}
+
 export async function verifyTicket(token: string): Promise<{
   valid: boolean
   name?: string

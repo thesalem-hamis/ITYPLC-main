@@ -5,7 +5,7 @@ export default function ParticipantsPage() {
   return (
     <PageContainer className="grid gap-6 py-10">
       <h1 className="text-3xl font-bold">Delegates</h1>
-      <ParticipantsExplorer />
+      <ParticipantsExplorer withReverseAction />
     </PageContainer>
   )
 }
