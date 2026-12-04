@@ -478,6 +478,8 @@ const ageGroups = [
 const categories = [
   'Zonal Managers',
   'Teens and Youth Church Pastors',
+  'Loveworld Graduate Network Coordinators/Leaders',
+  'Inner City Missions for Youth Coordinators/Leaders',
   'Teens and Youth Coordinators',
   'TeeVo Club Presidents and Leaders/Executives',
   'Royalties Fellowship Leaders',
