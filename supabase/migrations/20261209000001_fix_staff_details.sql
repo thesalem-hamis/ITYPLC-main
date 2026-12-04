@@ -10,6 +10,7 @@ create or replace function public.update_zone_staff(
   p_display_name text,
   p_email        text
 )
+
 returns void
 language plpgsql
 security definer
