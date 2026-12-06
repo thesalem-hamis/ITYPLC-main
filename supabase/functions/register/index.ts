@@ -1,5 +1,4 @@
 
-
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 async function sendBrevo(
@@ -42,12 +41,14 @@ async function sendBrevo(
     if (!response.ok) {
       const detail = await response.text().catch(() => "");
       let message = detail.slice(0, 300);
+
       try {
         const parsed = JSON.parse(detail) as { message?: string; code?: string };
         message = parsed.message || parsed.code || message;
       } catch {
-        // Keep the bounded response body for diagnostics when Brevo returns non-JSON.
+        // Keep the bounded response body for diagnostics.
       }
+
       console.error(`[brevo] Failed (${response.status}): ${detail.slice(0, 400)}`);
       return { ok: false, error: `Brevo ${response.status}: ${message}` };
     }
@@ -64,6 +65,7 @@ async function sendBrevo(
 // ------------------------------------------------------------------
 
 const SITE_URL = Deno.env.get("SITE_URL")?.trim();
+
 const CORS_ORIGINS = [
   SITE_URL?.replace(/\/+$/, ""),
   "http://localhost:5173",
@@ -90,8 +92,10 @@ const DESIGNATIONS = [
 
 const TITLES = ["Brother", "Sister", "Pastor", "Deacon", "Deaconess"] as const;
 const AGE_RANGES = ["13–18", "19–25", "26–35", "36–above"] as const;
+
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PHONE_RE = /^\+?[0-9 ()\-.]+$/;
 
@@ -128,16 +132,17 @@ function jsonResponse(
 }
 
 // ------------------------------------------------------------------
-// Handbook access token (HMAC-signed, short-lived)
-// Issued on successful registration so the participant can download the
-// Delegate Handbook without an account. Verified server-side by the
-// `handbook-download` function; the PDF itself is never public.
+// Handbook access token
 // ------------------------------------------------------------------
 
 function b64url(bytes: Uint8Array): string {
   let bin = "";
   for (const b of bytes) bin += String.fromCharCode(b);
-  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+
+  return btoa(bin)
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_")
+    .replace(/=+$/, "");
 }
 
 async function hmacSign(secret: string, data: string): Promise<string> {
@@ -148,26 +153,41 @@ async function hmacSign(secret: string, data: string): Promise<string> {
     false,
     ["sign"],
   );
-  const sig = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(data));
+
+  const sig = await crypto.subtle.sign(
+    "HMAC",
+    key,
+    new TextEncoder().encode(data),
+  );
+
   return b64url(new Uint8Array(sig));
 }
 
-async function issueHandbookToken(registrationId: string): Promise<string | null> {
+async function issueHandbookToken(
+  registrationId: string,
+): Promise<string | null> {
   const secret = Deno.env.get("HANDBOOK_TOKEN_SECRET")?.trim();
+
   if (!secret) {
-    console.error("[register] HANDBOOK_TOKEN_SECRET not set; skipping handbook token");
+    console.error(
+      "[register] HANDBOOK_TOKEN_SECRET not set; skipping handbook token",
+    );
     return null;
   }
-  const exp = Math.floor(Date.now() / 1000) + 7 * 24 * 60 * 60; // 7 days
+
+  const exp = Math.floor(Date.now() / 1000) + 7 * 24 * 60 * 60;
+
   const payload = b64url(
     new TextEncoder().encode(JSON.stringify({ rid: registrationId, exp })),
   );
+
   const sig = await hmacSign(secret, payload);
+
   return `${payload}.${sig}`;
 }
 
 // ------------------------------------------------------------------
-// Validation (mirrors src/features/registration/schema.ts + DB checks)
+// Validation
 // ------------------------------------------------------------------
 
 interface RegistrationInput {
@@ -198,7 +218,9 @@ function isValidPhone(value: string): boolean {
   if (value.length === 0 || value.length > 25 || !PHONE_RE.test(value)) {
     return false;
   }
+
   const digits = value.replace(/\D/g, "").length;
+
   return digits >= 7 && digits <= 15;
 }
 
@@ -226,21 +248,42 @@ function validateRegistration(
   const guardian_phone = str(body.guardian_phone);
   const consent_acknowledged = body.consent_acknowledged === true;
 
-  if (!first_name || first_name.length > 60) errors.push("Name is required.");
-  if (!surname || surname.length > 60) errors.push("Surname is required.");
-  if (!isValidEmail(email)) errors.push("A valid email address is required.");
-  if (!isValidPhone(phone)) errors.push("A valid phone number is required.");
+  if (!first_name || first_name.length > 60) {
+    errors.push("Name is required.");
+  }
+
+  if (!surname || surname.length > 60) {
+    errors.push("Surname is required.");
+  }
+
+  if (!isValidEmail(email)) {
+    errors.push("A valid email address is required.");
+  }
+
+  if (!isValidPhone(phone)) {
+    errors.push("A valid phone number is required.");
+  }
+
   if (!kingschat_username || kingschat_username.length > 51) {
     errors.push("A valid KingsChat username is required.");
   }
-  if (!country || country.length > 80) errors.push("Country is required.");
-  if (!UUID_RE.test(zone_id)) errors.push("A valid zone is required.");
+
+  if (!country || country.length > 80) {
+    errors.push("Country is required.");
+  }
+
+  if (!UUID_RE.test(zone_id)) {
+    errors.push("A valid zone is required.");
+  }
+
   if (!(DESIGNATIONS as readonly string[]).includes(designation)) {
     errors.push("A valid designation is required.");
   }
+
   if (!(TITLES as readonly string[]).includes(title)) {
     errors.push("A valid title is required.");
   }
+
   if (!(AGE_RANGES as readonly string[]).includes(age_range)) {
     errors.push("A valid age range is required.");
   }
@@ -249,15 +292,19 @@ function validateRegistration(
     if (!isValidEmail(guardian_email)) {
       errors.push("A parent or guardian email is required.");
     }
+
     if (!isValidPhone(guardian_phone)) {
       errors.push("A parent or guardian phone number is required.");
     }
+
     if (!consent_acknowledged) {
       errors.push("Parent or guardian consent is required.");
     }
   }
 
-  if (errors.length > 0) return { ok: false, errors };
+  if (errors.length > 0) {
+    return { ok: false, errors };
+  }
 
   return {
     ok: true,
@@ -274,13 +321,15 @@ function validateRegistration(
       age_range,
       guardian_email: guardian_email || null,
       guardian_phone: guardian_phone || null,
-      consent_acknowledged: isMinor(age_range) ? true : consent_acknowledged,
+      consent_acknowledged: isMinor(age_range)
+        ? true
+        : consent_acknowledged,
     },
   };
 }
 
 // ------------------------------------------------------------------
-// Brevo (server-side only; key never reaches the browser)
+// Brevo email helpers
 // ------------------------------------------------------------------
 
 function escapeHtml(value: string): string {
@@ -292,6 +341,10 @@ function escapeHtml(value: string): string {
     .replace(/'/g, "&#39;");
 }
 
+// ------------------------------------------------------------------
+// Registration confirmation email
+// ------------------------------------------------------------------
+
 function registrationConfirmationEmail(data: {
   firstName: string;
   surname: string;
@@ -300,15 +353,26 @@ function registrationConfirmationEmail(data: {
   handbookUrl: string;
 }) {
   const title = escapeHtml(data.title || "Esteemed");
-  const name = escapeHtml(`${data.firstName} ${data.surname}`.trim());
-  const homeLink = SITE_URL ? `${SITE_URL.replace(/\/+$/, "")}/` : "";
+  const name = escapeHtml(
+    `${data.firstName} ${data.surname}`.trim(),
+  );
+
+  const homeLink = SITE_URL
+    ? `${SITE_URL.replace(/\/+$/, "")}/`
+    : "";
+
+  // Use the confirmed public logo URL.
+  // This avoids depending on SITE_URL or a redirect from the root domain.
   const logoUrl = "https://www.ityplc.org/logo.png";
+
   const registerLink = SITE_URL
     ? `${SITE_URL.replace(/\/+$/, "")}/register`
     : "";
+
   const handbookUrl = data.handbookUrl;
 
-  const subject = "Congratulations! Your ITPLC 2027 registration has been received";
+  const subject =
+    "Congratulations! Your ITPLC 2027 registration has been received";
 
   const text = [
     `Dear Esteemed ${data.title || "Esteemed"} ${data.firstName} ${data.surname}`.trim(),
@@ -345,76 +409,203 @@ function registrationConfirmationEmail(data: {
 
   const html = `<!doctype html>
 <html>
-  <body style="margin:0;padding:0;background:#f4f6fb;font-family:Arial,Helvetica,sans-serif;color:#14172b;">
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f6fb;padding:32px 12px;">
-      <tr><td align="center">
-        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:16px;overflow:hidden;border:1px solid rgba(20,23,43,0.1);">
-          <tr><td style="background:#3340f5;padding:24px 32px;">
-            <table role="presentation" cellpadding="0" cellspacing="0" border="0">
-              <tr>
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ITPLC 2027 Registration Confirmation</title>
+  </head>
+
+  <body style="margin:0;padding:0;background-color:#f4f6fb;font-family:Arial,Helvetica,sans-serif;color:#14172b;">
+
+    <table
+      role="presentation"
+      width="100%"
+      cellpadding="0"
+      cellspacing="0"
+      border="0"
+      style="background-color:#f4f6fb;padding:32px 12px;"
+    >
+      <tr>
+        <td align="center">
+
+          <table
+            role="presentation"
+            width="100%"
+            cellpadding="0"
+            cellspacing="0"
+            border="0"
+            style="max-width:560px;background-color:#ffffff;border-radius:16px;overflow:hidden;border:1px solid rgba(20,23,43,0.1);"
+          >
+
+            <!-- Email Header -->
+            <tr>
+              <td
+                style="background-color:#3340f5;padding:24px 32px;"
+                bgcolor="#3340f5"
+              >
+                <table
+                  role="presentation"
+                  cellpadding="0"
+                  cellspacing="0"
+                  border="0"
+                >
+                  <tr>
+
+                    <td
+                      valign="middle"
+                      align="center"
+                      style="padding:0 18px 0 0;"
+                    >
+                      <img
+                        src="${logoUrl}"
+                        alt="ITPLC 2027 Logo"
+                        width="88"
+                        border="0"
+                        style="display:block;width:88px;max-width:88px;height:auto;border:0;outline:none;text-decoration:none;-ms-interpolation-mode:bicubic;"
+                      />
+                    </td>
+
+                    <td valign="middle">
+                      <p
+                        style="margin:0;color:#ffffff;font-size:26px;line-height:1.2;font-weight:bold;letter-spacing:-0.02em;"
+                      >
+                        ITPLC 2027
+                      </p>
+                    </td>
+
+                  </tr>
+                </table>
+              </td>
+            </tr>
+
+            <!-- Email Body -->
+            <tr>
+              <td style="padding:32px;">
+
+                <p style="margin:0 0 16px;font-size:16px;line-height:1.6;">
+                  Dear Esteemed ${title} ${name},
+                </p>
+
+                <p style="margin:0 0 16px;font-size:16px;line-height:1.6;">
+                  <strong>
+                    Congratulations! Your registration for the International Teens Pastors and Leaders Conference (ITPLC) 2027 has been successfully received!
+                  </strong>
+                </p>
+
+                <p style="margin:0 0 16px;font-size:16px;line-height:1.6;">
+                  We are excited to have you join this special gathering of young leaders from across the Loveworld Nation as we come together for a remarkable time of divine instruction, impartation, fellowship and strategic empowerment for greater impact in the new ministry year.
+                </p>
+
+                <p style="margin:0 0 16px;font-size:16px;line-height:1.6;">
+                  Under the leadership and vision of our dear Man of God,
+                  <strong>Rev. Dr. Chris Oyakhilome DSc. DSc. DD</strong>,
+                  we anticipate an extraordinary experience that will usher us into greater dimensions of grace, effectiveness and accomplishments in the work of the ministry.
+                </p>
+
+                <!-- Conference Details -->
+                <table
+                  role="presentation"
+                  width="100%"
+                  cellpadding="0"
+                  cellspacing="0"
+                  border="0"
+                  style="margin:0 0 20px;"
+                >
+                  <tr>
+                    <td style="padding:16px 18px;background-color:#f1f3f9;border-radius:12px;">
+
+                      <p style="margin:0 0 8px;font-size:13px;color:#565b78;text-transform:uppercase;letter-spacing:0.06em;font-weight:bold;">
+                        Conference Details
+                      </p>
+
+                      <p style="margin:0 0 4px;font-size:15px;line-height:1.5;">
+                        <strong>Date:</strong> 7th – 10th January, 2027
+                      </p>
+
+                      <p style="margin:0;font-size:15px;line-height:1.5;">
+                        <strong>Venue:</strong> Loveworld City, Asese.
+                      </p>
+
+                    </td>
+                  </tr>
+                </table>
+
+                <p style="margin:0 0 8px;font-size:13px;color:#565b78;text-transform:uppercase;letter-spacing:0.06em;font-weight:bold;">
+                  Important Registration Information
+                </p>
+
+                <p style="margin:0 0 16px;font-size:16px;line-height:1.6;">
+                  Please note that payment for your conference registration will be made through your Zone. Kindly liaise with your Zonal Manager for payment details and further instructions.
+                </p>
+
+                <p style="margin:0 0 16px;font-size:16px;line-height:1.6;">
+                  <strong>This email confirms receipt of your registration only.</strong>
+                  It does not confirm payment or issue a QR code. Your QR code will be sent after the Super Admin verifies and confirms the payment submitted by your Zone.
+                </p>
+
+                <p style="margin:0 0 16px;font-size:16px;line-height:1.6;">
+                  We encourage you to begin preparing your heart through prayer and high expectations for all that the Spirit of God has in store for us.
+                </p>
+
+                <p style="margin:0 0 16px;font-size:16px;line-height:1.6;">
+                  Get ready for a glorious time of refreshing, impartation and divine direction as we receive extraordinary strategies to advance the work of the Teens &amp; Youth Ministry and impact more lives with the Gospel!
+                </p>
+
+                <p style="margin:0 0 16px;font-size:16px;line-height:1.6;">
+                  <strong>
+                    ITPLC 10th Edition– Equipping Teenagers and Youth for the End-Time Harvest!
+                  </strong>
+                </p>
+
+                <p style="margin:0 0 24px;font-size:16px;line-height:1.6;">
+                  We look forward to welcoming you to Loveworld City, Asese, for an unforgettable conference experience.
+                </p>
+
+                <p style="margin:0 0 4px;font-size:16px;line-height:1.6;">
+                  With love and anticipation,
+                </p>
+
+                <p style="margin:0 0 24px;font-size:16px;line-height:1.6;">
+                  <strong>ITPLC 2027 Organising Team</strong>
+                </p>
+
+                <!-- Handbook and Registration Buttons -->
                 ${
-                  logoUrl
-                    ? `<td valign="middle" align="center" style="padding:0 18px 0 0;">
-                        <img
-                          src="https://www.ityplc.org/logo.png"
-                          alt="ITPLC 2027 Logo"
-                          width="88"
-                          style="display:block;width:88px;max-width:88px;height:auto;border:0;outline:none;text-decoration:none;-ms-interpolation-mode:bicubic;"
-                        />
-                      </td>`
+                  handbookUrl
+                    ? `<a
+                        href="${handbookUrl}"
+                        style="display:inline-block;background-color:#3340f5;color:#ffffff;text-decoration:none;font-size:15px;font-weight:bold;padding:14px 24px;border-radius:999px;margin:0 8px 8px 0;"
+                      >Download your Delegate Handbook</a>`
                     : ""
                 }
-                <td valign="middle">
-                  <p style="margin:0;color:#ffffff;font-size:26px;line-height:1.2;font-weight:bold;letter-spacing:-0.02em;">ITPLC 2027</p>
-                </td>
-              </tr>
-            </table>
-          </td></tr>
-          <tr><td style="padding:32px;">
-            <p style="margin:0 0 16px;font-size:16px;line-height:1.6;">Dear Esteemed ${title} ${name},</p>
 
-            <p style="margin:0 0 16px;font-size:16px;line-height:1.6;"><strong>Congratulations! Your registration for the International Teens Pastors and Leaders Conference (ITPLC) 2027 has been successfully received!</strong></p>
+                ${
+                  registerLink
+                    ? `<a
+                        href="${registerLink}"
+                        style="display:inline-block;background-color:#ffffff;color:#3340f5;text-decoration:none;font-size:15px;font-weight:bold;padding:14px 24px;border-radius:999px;border:1px solid #3340f5;"
+                      >Register another person</a>`
+                    : ""
+                }
 
-            <p style="margin:0 0 16px;font-size:16px;line-height:1.6;">We are excited to have you join this special gathering of young leaders from across the Loveworld Nation as we come together for a remarkable time of divine instruction, impartation, fellowship and strategic empowerment for greater impact in the new ministry year.</p>
+              </td>
+            </tr>
 
-            <p style="margin:0 0 16px;font-size:16px;line-height:1.6;">Under the leadership and vision of our dear Man of God, <strong>Rev. Dr. Chris Oyakhilome DSc. DSc. DD</strong>, we anticipate an extraordinary experience that will usher us into greater dimensions of grace, effectiveness and accomplishments in the work of the ministry.</p>
+            <!-- Footer -->
+            <tr>
+              <td style="padding:20px 32px;border-top:1px solid rgba(20,23,43,0.1);">
+                <p style="margin:0;font-size:12px;color:#565b78;">
+                  © ITPLC 2027. All rights reserved.
+                </p>
+              </td>
+            </tr>
 
-            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 20px;">
-              <tr><td style="padding:16px 18px;background:#f1f3f9;border-radius:12px;">
-                <p style="margin:0 0 8px;font-size:13px;color:#565b78;text-transform:uppercase;letter-spacing:0.06em;font-weight:bold;">Conference Details</p>
-                <p style="margin:0 0 4px;font-size:15px;line-height:1.5;"><strong>Date:</strong> 7th – 10th January, 2027</p>
-                <p style="margin:0;font-size:15px;line-height:1.5;"><strong>Venue:</strong> Loveworld City, Asese.</p>
-              </td></tr>
-            </table>
+          </table>
 
-            <p style="margin:0 0 8px;font-size:13px;color:#565b78;text-transform:uppercase;letter-spacing:0.06em;font-weight:bold;">Important Registration Information</p>
-            <p style="margin:0 0 16px;font-size:16px;line-height:1.6;">Please note that payment for your conference registration will be made through your Zone. Kindly liaise with your Zonal Manager for payment details and further instructions.</p>
-            <p style="margin:0 0 16px;font-size:16px;line-height:1.6;"><strong>This email confirms receipt of your registration only.</strong> It does not confirm payment or issue a QR code. Your QR code will be sent after the Super Admin verifies and confirms the payment submitted by your Zone.</p>
-
-            <p style="margin:0 0 16px;font-size:16px;line-height:1.6;">We encourage you to begin preparing your heart through prayer and high expectations for all that the Spirit of God has in store for us.</p>
-
-            <p style="margin:0 0 16px;font-size:16px;line-height:1.6;">Get ready for a glorious time of refreshing, impartation and divine direction as we receive extraordinary strategies to advance the work of the Teens &amp; Youth Ministry and impact more lives with the Gospel!</p>
-
-            <p style="margin:0 0 16px;font-size:16px;line-height:1.6;"><strong>ITPLC 10th Edition– Equipping Teenagers and Youth for the End-Time Harvest!</strong></p>
-
-            <p style="margin:0 0 24px;font-size:16px;line-height:1.6;">We look forward to welcoming you to Loveworld City, Asese, for an unforgettable conference experience.</p>
-
-            <p style="margin:0 0 4px;font-size:16px;line-height:1.6;">With love and anticipation,</p>
-            <p style="margin:0 0 24px;font-size:16px;line-height:1.6;"><strong>ITPLC 2027 Organising Team</strong></p>
-
-            ${
-              handbookUrl
-                ? `<a href="${handbookUrl}" style="display:inline-block;background:#3340f5;color:#ffffff;text-decoration:none;font-size:15px;font-weight:bold;padding:14px 24px;border-radius:999px;margin:0 8px 8px 0;">Download your Delegate Handbook</a>`
-                : ""
-            }
-            ${registerLink ? `<a href="${registerLink}" style="display:inline-block;background:#ffffff;color:#3340f5;text-decoration:none;font-size:15px;font-weight:bold;padding:14px 24px;border-radius:999px;border:1px solid #3340f5;">Register another person</a>` : ""}
-          </td></tr>
-          <tr><td style="padding:20px 32px;border-top:1px solid rgba(20,23,43,0.1);">
-            <p style="margin:0;font-size:12px;color:#565b78;">© ITPLC 2027. All rights reserved.</p>
-          </td></tr>
-        </table>
-      </td></tr>
+        </td>
+      </tr>
     </table>
+
   </body>
 </html>`;
 
@@ -427,21 +618,28 @@ function registrationConfirmationEmail(data: {
 
 Deno.serve(async (req: Request) => {
   const origin = req.headers.get("origin");
+
   const respond = (body: unknown, status = 200) =>
     jsonResponse(body, status, origin);
 
-  if (req.method === "OPTIONS") return preflightResponse(origin);
+  if (req.method === "OPTIONS") {
+    return preflightResponse(origin);
+  }
+
   if (req.method !== "POST") {
     return respond({ error: "Method not allowed." }, 405);
   }
 
   // Read body (bounded).
   let raw: unknown;
+
   try {
     const text = await req.text();
+
     if (text.length > MAX_BODY_BYTES) {
       return respond({ error: "Request too large." }, 413);
     }
+
     raw = JSON.parse(text);
   } catch {
     return respond({ error: "Invalid JSON body." }, 400);
@@ -456,23 +654,32 @@ Deno.serve(async (req: Request) => {
 
   // Validate.
   const validation = validateRegistration(body);
+
   if (!validation.ok) {
     return respond(
       { error: "validation_failed", errors: validation.errors },
       422,
     );
   }
+
   const input = validation.value;
 
   // Admin client (service role; RLS bypassed, DB constraints still enforced).
   const url = Deno.env.get("SUPABASE_URL");
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+
   if (!url || !serviceKey) {
-    console.error("[register] Missing SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY");
+    console.error(
+      "[register] Missing SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY",
+    );
     return respond({ error: "insert_failed" }, 500);
   }
+
   const admin = createClient(url, serviceKey, {
-    auth: { persistSession: false, autoRefreshToken: false },
+    auth: {
+      persistSession: false,
+      autoRefreshToken: false,
+    },
   });
 
   // Resolve the zone (must exist and be active).
@@ -485,12 +692,15 @@ Deno.serve(async (req: Request) => {
 
   if (!zone) {
     return respond(
-      { error: "validation_failed", errors: ["Unknown or inactive zone."] },
+      {
+        error: "validation_failed",
+        errors: ["Unknown or inactive zone."],
+      },
       422,
     );
   }
 
-  // Insert.
+  // Insert registration.
   const { data: inserted, error: insertError } = await admin
     .from("registrations")
     .insert({
@@ -519,7 +729,9 @@ Deno.serve(async (req: Request) => {
       insertError?.code,
       insertError?.message,
     );
+
     const code = insertError?.code;
+
     if (code === "23505") {
       return respond(
         {
@@ -530,26 +742,37 @@ Deno.serve(async (req: Request) => {
         422,
       );
     }
+
     if (
-      code === "23503" || code === "23514" || code === "23502" || code === "22P02"
+      code === "23503" ||
+      code === "23514" ||
+      code === "23502" ||
+      code === "22P02"
     ) {
       return respond(
-        { error: "validation_failed", errors: ["Some details were not accepted."] },
+        {
+          error: "validation_failed",
+          errors: ["Some details were not accepted."],
+        },
         422,
       );
     }
+
     return respond({ error: "insert_failed" }, 500);
   }
 
   // Confirmation email (best-effort) + handbook access token.
   const handbookToken = await issueHandbookToken(inserted.id);
+
   let emailSent = false;
   let emailError: string | undefined;
+
   if (input.email) {
     const handbookUrl =
       handbookToken && SITE_URL
         ? `${SITE_URL.replace(/\/+$/, "")}/about?handbookToken=${handbookToken}`
         : "";
+
     const tpl = registrationConfirmationEmail({
       firstName: input.first_name,
       surname: input.surname,
@@ -559,15 +782,25 @@ Deno.serve(async (req: Request) => {
     });
 
     const result = await sendBrevo(
-      [{ email: input.email, name: `${input.first_name} ${input.surname}`.trim() }],
+      [
+        {
+          email: input.email,
+          name: `${input.first_name} ${input.surname}`.trim(),
+        },
+      ],
       tpl.subject,
       tpl.html,
       tpl.text,
     );
+
     emailSent = result.ok;
     emailError = result.error;
 
-    if (result.ok && input.guardian_email && input.guardian_email !== input.email) {
+    if (
+      result.ok &&
+      input.guardian_email &&
+      input.guardian_email !== input.email
+    ) {
       await sendBrevo(
         [{ email: input.guardian_email }],
         tpl.subject,
@@ -578,7 +811,13 @@ Deno.serve(async (req: Request) => {
   }
 
   return respond(
-    { ok: true, id: inserted.id, emailSent, emailError, handbookToken },
+    {
+      ok: true,
+      id: inserted.id,
+      emailSent,
+      emailError,
+      handbookToken,
+    },
     201,
   );
 });
