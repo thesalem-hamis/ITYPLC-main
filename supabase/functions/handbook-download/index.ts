@@ -18,7 +18,6 @@ const CORS_HEADERS: Record<string, string> = {
 };
 
 const BUCKET = "publications";
-const OBJECT_PATH = "ITPLC_2027_Delegate_Handbook.pdf";
 const MAX_BODY_BYTES = 4_000;
 
 function json(body: unknown, status = 200): Response {
@@ -124,14 +123,45 @@ Deno.serve(async (req: Request) => {
     return json({ error: "Registration not eligible for the handbook." }, 403);
   }
 
-  const { data: signed, error } = await admin.storage
-    .from(BUCKET)
-    .createSignedUrl(OBJECT_PATH, 60, {
-      download: "ITPLC_2027_Delegate_Handbook.pdf",
-    }); // 60 seconds
+  // The uploaded object may use either spelling (ITYPLC vs ITPLC) or a
+  // sub-folder. Try the known names, then fall back to the first PDF found.
+  const candidates = [
+    Deno.env.get("HANDBOOK_OBJECT_PATH")?.trim(),
+    "ITPLC_2027_Delegate_Handbook.pdf",
+    "ITYPLC_2027_Delegate_Handbook.pdf",
+    "handbook/ITPLC_2027_Delegate_Handbook.pdf",
+    "handbook/ITYPLC_2027_Delegate_Handbook.pdf",
+  ].filter((path): path is string => Boolean(path && path.length > 0));
 
-  if (error || !signed?.signedUrl) {
-    console.error("[handbook-download] sign failed:", error?.message);
+  let signed: { signedUrl: string } | null = null;
+  let lastError: string | null = null;
+  for (const path of candidates) {
+    const { data, error } = await admin.storage
+      .from(BUCKET)
+      .createSignedUrl(path, 60, { download: "ITYPLC_2027_Delegate_Handbook.pdf" });
+    if (!error && data?.signedUrl) {
+      signed = data;
+      break;
+    }
+    lastError = error?.message ?? "object not found";
+    console.error(`[handbook-download] sign failed for ${path}:`, lastError);
+  }
+
+  if (!signed?.signedUrl) {
+    const { data: listing } = await admin.storage.from(BUCKET).list("", { limit: 100 });
+    const pdf = (listing ?? []).find((item) => item.name?.toLowerCase().endsWith(".pdf"));
+    if (pdf?.name) {
+      const { data, error } = await admin.storage
+        .from(BUCKET)
+        .createSignedUrl(pdf.name, 60, { download: "ITYPLC_2027_Delegate_Handbook.pdf" });
+      if (!error && data?.signedUrl) signed = data;
+      else lastError = error?.message ?? lastError;
+      console.error("[handbook-download] fallback PDF:", pdf.name, "error:", lastError);
+    }
+  }
+
+  if (!signed?.signedUrl) {
+    console.error("[handbook-download] no handbook object found in bucket", BUCKET, "last error:", lastError);
     return json({ error: "Could not prepare the download." }, 500);
   }
 
