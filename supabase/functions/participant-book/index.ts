@@ -11,7 +11,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { PDFDocument, StandardFonts, rgb } from "npm:pdf-lib@1.17.1";
 
-const SITE_URL = Deno.env.get("SITE_URL")?.trim();
+const SITE_URL = Deno.env.get("SITE_URL")?.trim().replace(/\/+$/, "");
 const CORS_HEADERS: Record<string, string> = {
   "Access-Control-Allow-Origin": SITE_URL && SITE_URL.length > 0 ? SITE_URL : "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
