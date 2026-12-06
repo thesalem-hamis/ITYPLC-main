@@ -302,9 +302,7 @@ function registrationConfirmationEmail(data: {
   const title = escapeHtml(data.title || "Esteemed");
   const name = escapeHtml(`${data.firstName} ${data.surname}`.trim());
   const homeLink = SITE_URL ? `${SITE_URL.replace(/\/+$/, "")}/` : "";
-  const logoUrl = SITE_URL
-    ? `${SITE_URL.replace(/\/+$/, "")}/assets/test.png`
-    : "";
+  const logoUrl = "https://www.ityplc.org/logo.png";
   const registerLink = SITE_URL
     ? `${SITE_URL.replace(/\/+$/, "")}/register`
     : "";
@@ -356,7 +354,14 @@ function registrationConfirmationEmail(data: {
               <tr>
                 ${
                   logoUrl
-                    ? `<td valign="middle" style="padding:0 18px 0 0;"><img src="${logoUrl}" alt="ITPLC" width="88" height="68" style="display:block;width:88px;height:auto;border:0;" /></td>`
+                    ? `<td valign="middle" align="center" style="padding:0 18px 0 0;">
+                        <img
+                          src="https://www.ityplc.org/logo.png"
+                          alt="ITPLC 2027 Logo"
+                          width="88"
+                          style="display:block;width:88px;max-width:88px;height:auto;border:0;outline:none;text-decoration:none;-ms-interpolation-mode:bicubic;"
+                        />
+                      </td>`
                     : ""
                 }
                 <td valign="middle">
