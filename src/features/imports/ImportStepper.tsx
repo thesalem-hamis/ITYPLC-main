@@ -63,3 +63,54 @@ export function ImportStepper({ step }: { step: ImportStep }) {
     </ol>
   )
 }
+
+// import { Check } from 'lucide-react'
+
+// import { cn } from '@/lib/utils'
+
+// export type ImportStep = 'upload' | 'match' | 'review' | 'done'
+
+// const STEPS: { id: ImportStep; label: string }[] = [
+//   { id: 'upload', label: 'Upload' },
+//   { id: 'match', label: 'Match Columns' },
+//   { id: 'review', label: 'Review' },
+//   { id: 'done', label: 'Complete' },
+// ]
+
+// /** The four stages of an import. Finished stages show a tick; on phones only the current label is shown. */
+// export function ImportStepper({ step }: { step: ImportStep }) {
+//   const current = STEPS.findIndex((item) => item.id === step)
+//   const finished = step === 'done'
+
+//   return (
+//     <nav aria-label="Import progress">
+//       <ol className="flex items-center gap-2 sm:gap-3">
+//         {STEPS.map((item, i) => {
+//           const complete = finished || i < current
+//           const active = !finished && i === current
+//           const last = i === STEPS.length - 1
+//           const showLabel = active || (finished && last)
+
+//           return (
+//             <li key={item.id} aria-current={active ? 'step' : undefined} className={cn('flex items-center gap-2 sm:gap-3', !last && 'flex-1')}>
+//               <span
+//                 className={cn(
+//                   'grid size-7 shrink-0 place-items-center rounded-full text-xs font-bold transition-colors duration-300',
+//                   active && 'bg-primary text-primary-foreground ring-4 ring-primary/15',
+//                   complete && 'bg-primary text-primary-foreground',
+//                   !active && !complete && 'border border-border bg-card text-muted-foreground',
+//                 )}
+//               >
+//                 {complete ? <Check aria-hidden className="size-3.5" strokeWidth={3} /> : i + 1}
+//               </span>
+//               <span className={cn('text-xs whitespace-nowrap sm:text-sm', active || complete ? 'font-semibold text-foreground' : 'text-muted-foreground', !showLabel && 'max-sm:sr-only')}>
+//                 {item.label}
+//               </span>
+//               {last ? null : <span aria-hidden className={cn('h-px min-w-3 flex-1 transition-colors duration-300', complete ? 'bg-primary/50' : 'bg-border')} />}
+//             </li>
+//           )
+//         })}
+//       </ol>
+//     </nav>
+//   )
+// }

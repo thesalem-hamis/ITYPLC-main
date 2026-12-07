@@ -243,3 +243,4 @@ export async function verifyTicket(token: string): Promise<{
     issuedAt: data.issuedAt,
   }
 }
+

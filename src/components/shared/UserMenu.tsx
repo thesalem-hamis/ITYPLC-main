@@ -2,10 +2,11 @@
 // import { LogOut } from 'lucide-react'
 
 // import { useAuth } from '@/lib/auth-context'
+// import { NAVY, YELLOW } from '@/features/auth/authStyles'
 
 // /**
-//  * Shows the signed-in user and a sign-out button. Rendered in the admin and
-//  * zone portal headers.
+//  * Shows the signed-in user and a sign-out button. Sits on the coloured portal
+//  * sidebar (admin and zone), so it uses white text.
 //  */
 // export function UserMenu() {
 //   const { session, profile, signOut } = useAuth()
@@ -19,17 +20,25 @@
 //   const email = session?.user?.email ?? 'Signed in'
 //   const roleLabel = profile?.role === 'hq_admin' ? 'HQ Admin' : 'Zone Admin'
 //   const name = profile?.display_name?.trim()
+//   const initial = (name || email).charAt(0).toUpperCase()
 
 //   return (
-//     <div className="flex items-center gap-3 border-t border-border pt-4 md:border-t-0 md:border-l md:pt-0 md:pl-4">
-//       <div className="min-w-0">
-//         <p className="truncate text-sm font-semibold">{name || email}</p>
-//         <p className="truncate text-xs text-muted-foreground">{name ? email : roleLabel}</p>
+//     <div className="flex items-center gap-3 md:rounded-2xl md:bg-black/10 md:p-3">
+//       <span
+//         aria-hidden
+//         className="grid size-9 shrink-0 place-items-center rounded-full font-display text-sm font-extrabold"
+//         style={{ backgroundColor: YELLOW, color: NAVY }}
+//       >
+//         {initial}
+//       </span>
+//       <div className="hidden min-w-0 flex-1 sm:block">
+//         <p className="truncate text-sm font-semibold text-white">{name || email}</p>
+//         <p className="truncate text-xs text-white/70">{name ? email : roleLabel}</p>
 //       </div>
 //       <button
 //         type="button"
 //         onClick={onSignOut}
-//         className="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-foreground transition-colors hover:bg-accent hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+//         className="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-white/15 text-white transition-colors hover:bg-white hover:text-[#14172b] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
 //         aria-label="Sign out"
 //         title="Sign out"
 //       >
@@ -38,6 +47,7 @@
 //     </div>
 //   )
 // }
+
 import { useNavigate } from 'react-router-dom'
 import { LogOut } from 'lucide-react'
 
@@ -63,22 +73,22 @@ export function UserMenu() {
   const initial = (name || email).charAt(0).toUpperCase()
 
   return (
-    <div className="flex items-center gap-3 md:rounded-2xl md:bg-black/10 md:p-3">
+    <div className="flex items-center gap-3 md:rounded-2xl md:bg-black/10 md:p-3 md:group-data-[collapsible=icon]:flex-col md:group-data-[collapsible=icon]:gap-2 md:group-data-[collapsible=icon]:bg-transparent md:group-data-[collapsible=icon]:p-0">
       <span
         aria-hidden
-        className="grid size-9 shrink-0 place-items-center rounded-full font-display text-sm font-extrabold"
+        className="grid size-9 shrink-0 place-items-center rounded-full md:group-data-[collapsible=icon]:size-8 font-display text-sm font-extrabold"
         style={{ backgroundColor: YELLOW, color: NAVY }}
       >
         {initial}
       </span>
-      <div className="hidden min-w-0 flex-1 sm:block">
+      <div className="hidden min-w-0 flex-1 sm:block md:group-data-[collapsible=icon]:hidden">
         <p className="truncate text-sm font-semibold text-white">{name || email}</p>
         <p className="truncate text-xs text-white/70">{name ? email : roleLabel}</p>
       </div>
       <button
         type="button"
         onClick={onSignOut}
-        className="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-white/15 text-white transition-colors hover:bg-white hover:text-[#14172b] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+        className="inline-flex size-9 shrink-0 items-center justify-center rounded-full md:group-data-[collapsible=icon]:size-8 bg-white/15 text-white transition-colors hover:bg-white hover:text-[#14172b] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
         aria-label="Sign out"
         title="Sign out"
       >
