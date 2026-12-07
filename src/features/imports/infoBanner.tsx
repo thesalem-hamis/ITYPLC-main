@@ -1,0 +1,2 @@
+/** Soft info banner used under step headings (new; does not touch the shared importStyles). */
+export const infoBanner = 'flex items-start gap-2.5 rounded-2xl border border-primary/15 bg-primary/5 px-4 py-3 text-sm text-foreground'

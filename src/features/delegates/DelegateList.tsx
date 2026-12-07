@@ -1,0 +1,107 @@
+import { Checkbox } from '@/components/ui/checkbox'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import type { ParticipantRow } from '@/features/participants/api'
+import { cn } from '@/lib/utils'
+import { DelegateAvatar } from './DelegateAvatar'
+import { formatDate, formatTime, kingsPassStatus, paymentStatus } from './format'
+import { RowActions } from './RowActions'
+import { StatusBadge } from './StatusBadge'
+
+interface ListProps {
+  rows: ParticipantRow[]
+  view: 'list' | 'grid'
+  selected: ReadonlyMap<string, ParticipantRow>
+  activeId: string | null
+  onToggle: (rows: ParticipantRow[], checked: boolean) => void
+  onOpen: (row: ParticipantRow) => void
+}
+
+const fullName = (row: ParticipantRow) => `${row.first_name} ${row.surname}`
+
+function Identity({ row, onOpen }: { row: ParticipantRow; onOpen: () => void }) {
+  return (
+    <button type="button" onClick={onOpen} className="flex min-w-0 items-center gap-3 text-left focus-visible:outline-2 focus-visible:outline-ring">
+      <DelegateAvatar id={row.id} first={row.first_name} last={row.surname} />
+      <span className="min-w-0">
+        <span className="block truncate font-semibold">{fullName(row)}</span>
+        <span className="block truncate text-xs text-muted-foreground">{row.email ?? row.phone ?? 'No contact saved'}</span>
+      </span>
+    </button>
+  )
+}
+
+/** Table on wide containers, cards on narrow ones or when grid view is chosen. */
+export function DelegateList({ rows, view, selected, activeId, onToggle, onOpen }: ListProps) {
+  const count = rows.filter((row) => selected.has(row.id)).length
+  const all = count === rows.length
+
+  return (
+    <div className="@container">
+      <ul className={cn('grid gap-3 p-3 @xl:grid-cols-2 @5xl:grid-cols-3', view === 'list' && '@3xl:hidden')}>
+        {rows.map((row) => (
+          <li key={row.id} className={cn('grid content-start gap-3 rounded-xl border border-border p-3', activeId === row.id && 'border-primary')}>
+            <div className="flex items-start gap-2">
+              <Checkbox checked={selected.has(row.id)} onCheckedChange={(checked) => onToggle([row], checked)} aria-label={`Select ${fullName(row)}`} className="mt-2.5" />
+              <div className="min-w-0 flex-1">
+                <Identity row={row} onOpen={() => onOpen(row)} />
+              </div>
+              <RowActions row={row} onView={() => onOpen(row)} />
+            </div>
+            <p className="text-sm">{row.designation ?? '—'}</p>
+            <div className="flex flex-wrap gap-2">
+              <StatusBadge {...paymentStatus(row.payment_status)} />
+              <StatusBadge {...kingsPassStatus(row.kingspass_status, row.payment_status)} />
+            </div>
+            <p className="text-xs text-muted-foreground">Registered {formatDate(row.created_at)}</p>
+          </li>
+        ))}
+      </ul>
+
+      {view === 'list' ? (
+        <div className="hidden @3xl:block">
+          <Table>
+            <TableHeader>
+              <TableRow className="bg-muted/40">
+                <TableHead className="w-10 pl-4">
+                  <Checkbox checked={all} indeterminate={!all && count > 0} onCheckedChange={(checked) => onToggle(rows, checked)} aria-label="Select everyone on this page" />
+                </TableHead>
+                <TableHead>Delegate</TableHead>
+                <TableHead>Designation</TableHead>
+                <TableHead>Payment</TableHead>
+                <TableHead>KingsPass</TableHead>
+                <TableHead>Registered</TableHead>
+                <TableHead className="w-12 pr-3 text-right">Actions</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {rows.map((row) => (
+                <TableRow key={row.id} data-state={selected.has(row.id) || activeId === row.id ? 'selected' : undefined}>
+                  <TableCell className="pl-4">
+                    <Checkbox checked={selected.has(row.id)} onCheckedChange={(checked) => onToggle([row], checked)} aria-label={`Select ${fullName(row)}`} />
+                  </TableCell>
+                  <TableCell className="max-w-56">
+                    <Identity row={row} onOpen={() => onOpen(row)} />
+                  </TableCell>
+                  <TableCell className="max-w-40 whitespace-normal">{row.designation ?? '—'}</TableCell>
+                  <TableCell>
+                    <StatusBadge {...paymentStatus(row.payment_status)} />
+                  </TableCell>
+                  <TableCell>
+                    <StatusBadge {...kingsPassStatus(row.kingspass_status, row.payment_status)} />
+                  </TableCell>
+                  <TableCell>
+                    <span className="block">{formatDate(row.created_at)}</span>
+                    <span className="block text-xs text-muted-foreground">{formatTime(row.created_at)}</span>
+                  </TableCell>
+                  <TableCell className="pr-3 text-right">
+                    <RowActions row={row} onView={() => onOpen(row)} />
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+      ) : null}
+    </div>
+  )
+}
