@@ -117,6 +117,10 @@ export interface ParticipantFilters {
   page: number
   /** Rows per page. Defaults to PAGE_SIZE. */
   pageSize?: number
+  /** Inclusive lower bound on created_at (ISO date string). */
+  dateFrom?: string | null
+  /** Inclusive upper bound on created_at (ISO date string). */
+  dateTo?: string | null
 }
 
 const SELECT_COLUMNS =
@@ -141,6 +145,9 @@ export async function fetchParticipants(filters: ParticipantFilters): Promise<{ 
   if (filters.kingspass !== 'all') query = query.eq('kingspass_status', filters.kingspass)
   if (filters.zone && filters.zone !== 'all') query = query.eq('zone_id', filters.zone)
   if (filters.designation && filters.designation !== 'all') query = query.eq('designation', filters.designation)
+
+  if (filters.dateFrom) query = query.gte('created_at', filters.dateFrom)
+  if (filters.dateTo) query = query.lte('created_at', filters.dateTo + 'T23:59:59.999Z')
 
   // Every word must match at least one relevant delegate detail.
   for (const token of filters.search.split(/\s+/).map(cleanToken).filter(Boolean)) {

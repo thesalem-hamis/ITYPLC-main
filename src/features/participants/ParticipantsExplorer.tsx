@@ -510,6 +510,8 @@ export function ParticipantsExplorer({ defaultPayment = 'all', lockPayment = fal
   const [kingspass, setKingspass] = useState<ParticipantFilters['kingspass']>('all')
   const [zone, setZone] = useState<string>('all')
   const [designation, setDesignation] = useState<string>('all')
+  const [dateFrom, setDateFrom] = useState<string>('')
+  const [dateTo, setDateTo] = useState<string>('')
   const [sort, setSort] = useState<ParticipantFilters['sort']>('newest')
   const [page, setPage] = useState(0)
   const debouncedSearch = useDebouncedValue(search)
@@ -534,6 +536,8 @@ export function ParticipantsExplorer({ defaultPayment = 'all', lockPayment = fal
     kingspass,
     zone: withZoneFilter ? zone : 'all',
     designation,
+    dateFrom,
+    dateTo,
     sort,
     page,
   }
@@ -551,7 +555,9 @@ export function ParticipantsExplorer({ defaultPayment = 'all', lockPayment = fal
     toolsPass !== 'all' ||
     kingspass !== 'all' ||
     (withZoneFilter && zone !== 'all') ||
-    designation !== 'all'
+    designation !== 'all' ||
+    dateFrom !== '' ||
+    dateTo !== ''
   const rows = list.data?.rows ?? []
 
   const reverse = useMutation({
@@ -583,6 +589,8 @@ export function ParticipantsExplorer({ defaultPayment = 'all', lockPayment = fal
     setKingspass('all')
     setZone('all')
     setDesignation('all')
+    setDateFrom('')
+    setDateTo('')
     setPage(0)
   }
 
@@ -761,6 +769,33 @@ export function ParticipantsExplorer({ defaultPayment = 'all', lockPayment = fal
             ))}
           </FilterSelect>
         ) : null}
+
+        <div className="relative w-full sm:w-64">
+          <input
+            type="date"
+            aria-label="Registered from"
+            placeholder="From date"
+            value={dateFrom}
+            onChange={(event) => {
+              setDateFrom(event.target.value)
+              setPage(0)
+            }}
+            className={cn(pill, 'h-10 w-full pr-4 pl-4 text-sm placeholder:text-muted-foreground', focusRing)}
+          />
+        </div>
+        <div className="relative w-full sm:w-64">
+          <input
+            type="date"
+            aria-label="Registered to"
+            placeholder="To date"
+            value={dateTo}
+            onChange={(event) => {
+              setDateTo(event.target.value)
+              setPage(0)
+            }}
+            className={cn(pill, 'h-10 w-full pr-4 pl-4 text-sm placeholder:text-muted-foreground', focusRing)}
+          />
+        </div>
 
         {/* Sort */}
         <FilterSelect
