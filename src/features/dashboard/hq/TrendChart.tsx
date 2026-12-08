@@ -16,6 +16,10 @@ const B = 30
 const PLOT_W = W - L - R
 const PLOT_H = H - T - B
 
+/** Same timing as recharts' default area animation, so this chart draws in like Registration Trends. */
+const DRAW_MS = 1500
+const DOTS_DELAY_MS = 1250
+
 const RANGES = [
   { days: 7, label: '7D' },
   { days: 30, label: '30D' },
@@ -24,15 +28,54 @@ const RANGES = [
 
 const parseDay = (day: string) => new Date(`${day}T00:00:00`)
 
+/**
+ * Monotone cubic curve (what recharts calls type="monotone"): smooth through every point,
+ * and never dips or overshoots between them.
+ */
 function smoothPath(points: readonly (readonly [number, number])[]): string {
-  return points
-    .map(([x, y], i) => {
-      if (i === 0) return `M${x},${y}`
-      const [px, py] = points[i - 1]
-      const mid = (px + x) / 2
-      return `C${mid},${py} ${mid},${y} ${x},${y}`
-    })
-    .join(' ')
+  const n = points.length
+  if (n === 0) return ''
+  if (n === 1) return `M${points[0][0]},${points[0][1]}`
+
+  const dx: number[] = []
+  const slope: number[] = []
+  for (let i = 0; i < n - 1; i++) {
+    dx.push(points[i + 1][0] - points[i][0])
+    slope.push((points[i + 1][1] - points[i][1]) / (dx[i] || 1))
+  }
+
+  const tangent: number[] = new Array(n)
+  tangent[0] = slope[0]
+  tangent[n - 1] = slope[n - 2]
+  for (let i = 1; i < n - 1; i++) {
+    tangent[i] = slope[i - 1] * slope[i] <= 0 ? 0 : (slope[i - 1] + slope[i]) / 2
+  }
+
+  // Fritsch–Carlson limiter: keeps each segment monotone.
+  for (let i = 0; i < n - 1; i++) {
+    if (slope[i] === 0) {
+      tangent[i] = 0
+      tangent[i + 1] = 0
+      continue
+    }
+    const a = tangent[i] / slope[i]
+    const b = tangent[i + 1] / slope[i]
+    const s = a * a + b * b
+    if (s > 9) {
+      const k = 3 / Math.sqrt(s)
+      tangent[i] = k * a * slope[i]
+      tangent[i + 1] = k * b * slope[i]
+    }
+  }
+
+  let d = `M${points[0][0]},${points[0][1]}`
+  for (let i = 0; i < n - 1; i++) {
+    const [x0, y0] = points[i]
+    const [x1, y1] = points[i + 1]
+    const third = dx[i] / 3
+    d += ` C${x0 + third},${y0 + tangent[i] * third} ${x1 - third},${y1 - tangent[i + 1] * third} ${x1},${y1}`
+  }
+  return d
 }
 
 interface Props {
@@ -42,7 +85,10 @@ interface Props {
 }
 
 export function TrendChart({ days, loading, failed }: Props) {
-  const gradient = `trend-${useId().replace(/:/g, '')}`
+  // Letters and digits only, so the id is safe in url(#…) and in a CSS class name whatever React's id format is.
+  const uid = useId().replace(/[^a-zA-Z0-9]/g, '')
+  const gradient = `trend-${uid}`
+  const reveal = `trend-reveal-${uid}`
   const svgRef = useRef<SVGSVGElement>(null)
   const [range, setRange] = useState<(typeof RANGES)[number]['days']>(30)
   const [active, setActive] = useState<number | null>(null)
@@ -123,6 +169,17 @@ export function TrendChart({ days, loading, failed }: Props) {
                 <stop offset="0%" stopColor={BLUE} stopOpacity="0.12" />
                 <stop offset="100%" stopColor={BLUE} stopOpacity="0" />
               </linearGradient>
+              {/* Draw-in: a clip that opens left to right with the same duration and easing as recharts' default area animation. It restarts whenever the range changes. */}
+              <style>{`
+                @keyframes ${reveal}-wipe { from { width: 0 } to { width: ${W}px } }
+                @keyframes ${reveal}-fade { from { opacity: 0 } to { opacity: 1 } }
+                .${reveal}-clip { animation: ${reveal}-wipe ${DRAW_MS}ms ease both }
+                .${reveal}-dots { animation: ${reveal}-fade 0.3s ease-out ${DOTS_DELAY_MS}ms both }
+                @media (prefers-reduced-motion: reduce) { .${reveal}-clip, .${reveal}-dots { animation: none } }
+              `}</style>
+              <clipPath id={reveal}>
+                <rect key={range} className={`${reveal}-clip`} x={0} y={0} width={W} height={H} />
+              </clipPath>
             </defs>
 
             {ticks.map((tick) => (
@@ -137,18 +194,22 @@ export function TrendChart({ days, loading, failed }: Props) {
               </text>
             ))}
 
-            <path d={`${smoothPath(registered)} L${x(data.length - 1)},${T + PLOT_H} L${x(0)},${T + PLOT_H} Z`} fill={`url(#${gradient})`} />
-            <path d={smoothPath(paid)} fill="none" stroke={PINK} strokeWidth="2" strokeLinecap="round" strokeOpacity="0.85" />
-            <path d={smoothPath(registered)} fill="none" stroke={BLUE} strokeWidth="2.25" strokeLinecap="round" />
+            <g clipPath={`url(#${reveal})`}>
+              <path d={`${smoothPath(registered)} L${x(data.length - 1)},${T + PLOT_H} L${x(0)},${T + PLOT_H} Z`} fill={`url(#${gradient})`} />
+              <path d={smoothPath(paid)} fill="none" stroke={PINK} strokeWidth="2" strokeLinecap="round" strokeOpacity="0.85" />
+              <path d={smoothPath(registered)} fill="none" stroke={BLUE} strokeWidth="2.25" strokeLinecap="round" />
+            </g>
 
-            {markers
-              ? data.map((p, i) => (
+            {markers ? (
+              <g key={range} className={`${reveal}-dots`}>
+                {data.map((p, i) => (
                   <g key={p.day}>
                     <circle cx={registered[i][0]} cy={registered[i][1]} r="3.5" fill="white" stroke={BLUE} strokeWidth="2" />
                     <circle cx={paid[i][0]} cy={paid[i][1]} r="3" fill="white" stroke={PINK} strokeWidth="1.75" />
                   </g>
-                ))
-              : null}
+                ))}
+              </g>
+            ) : null}
 
             {active !== null ? (
               <g>
