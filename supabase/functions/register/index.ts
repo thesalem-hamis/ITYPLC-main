@@ -9,7 +9,7 @@ async function sendBrevo(
 ): Promise<{ ok: boolean; error?: string }> {
   const apiKey = Deno.env.get("BREVO_API_KEY")?.trim();
   const senderEmail = Deno.env.get("BREVO_SENDER_EMAIL")?.trim();
-  const senderName = Deno.env.get("BREVO_SENDER_NAME")?.trim() || "ITPLC 2027";
+  const senderName = Deno.env.get("BREVO_SENDER_NAME")?.trim() || "ITYPLC 2027";
 
   if (!apiKey || !senderEmail) {
     const missing = [!apiKey && "BREVO_API_KEY", !senderEmail && "BREVO_SENDER_EMAIL"]
@@ -363,7 +363,7 @@ function registrationConfirmationEmail(data: {
 
   // Use the confirmed public logo URL.
   // This avoids depending on SITE_URL or a redirect from the root domain.
-  const logoUrl = "https://www.ityplc.org/logo.png";
+  const logoUrl = "test.png";
 
   const registerLink = SITE_URL
     ? `${SITE_URL.replace(/\/+$/, "")}/register`
@@ -372,12 +372,12 @@ function registrationConfirmationEmail(data: {
   const handbookUrl = data.handbookUrl;
 
   const subject =
-    "Congratulations! Your ITPLC 2027 registration has been received";
+    "Congratulations! Your ITYPLC 2027 registration has been received";
 
   const text = [
     `Dear Esteemed ${data.title || "Esteemed"} ${data.firstName} ${data.surname}`.trim(),
     "",
-    "Congratulations! Your registration for the International Teens Pastors and Leaders Conference (ITPLC) 2027 has been successfully received!",
+    "Congratulations! Your registration for the International Teens Pastors and Leaders Conference (ITYPLC) 2027 has been successfully received!",
     "",
     "We are excited to have you join this special gathering of young leaders from across the Loveworld Nation as we come together for a remarkable time of divine instruction, impartation, fellowship and strategic empowerment for greater impact in the new ministry year.",
     "",
@@ -395,12 +395,12 @@ function registrationConfirmationEmail(data: {
     "",
     "Get ready for a glorious time of refreshing, impartation and divine direction as we receive extraordinary strategies to advance the work of the Teens & Youth Ministry and impact more lives with the Gospel!",
     "",
-    "ITPLC 10th Edition– Equipping Teenagers and Youth for the End-Time Harvest!",
+    "ITYPLC 10th Edition– Equipping Teenagers and Youth for the End-Time Harvest!",
     "",
     "We look forward to welcoming you to Loveworld City, Asese, for an unforgettable conference experience.",
     "",
     "With love and anticipation,",
-    "ITPLC 2027 Organising Team",
+    "ITYPLC 2027 Organising Team",
     "",
     homeLink ? `Website: ${homeLink}` : "",
   ]
@@ -412,7 +412,7 @@ function registrationConfirmationEmail(data: {
   <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ITPLC 2027 Registration Confirmation</title>
+    <title>ITYPLC 2027 Registration Confirmation</title>
   </head>
 
   <body style="margin:0;padding:0;background-color:#f4f6fb;font-family:Arial,Helvetica,sans-serif;color:#14172b;">
@@ -458,7 +458,7 @@ function registrationConfirmationEmail(data: {
                     >
                       <img
                         src="${logoUrl}"
-                        alt="ITPLC 2027 Logo"
+                        alt="ITYPLC 2027 Logo"
                         width="88"
                         border="0"
                         style="display:block;width:88px;max-width:88px;height:auto;border:0;outline:none;text-decoration:none;-ms-interpolation-mode:bicubic;"
@@ -469,7 +469,7 @@ function registrationConfirmationEmail(data: {
                       <p
                         style="margin:0;color:#ffffff;font-size:26px;line-height:1.2;font-weight:bold;letter-spacing:-0.02em;"
                       >
-                        ITPLC 2027
+                        ITYPLC 2027
                       </p>
                     </td>
 
@@ -488,7 +488,7 @@ function registrationConfirmationEmail(data: {
 
                 <p style="margin:0 0 16px;font-size:16px;line-height:1.6;">
                   <strong>
-                    Congratulations! Your registration for the International Teens Pastors and Leaders Conference (ITPLC) 2027 has been successfully received!
+                    Congratulations! Your registration for the International Teens Pastors and Leaders Conference (ITYPLC) 2027 has been successfully received!
                   </strong>
                 </p>
 
@@ -553,7 +553,7 @@ function registrationConfirmationEmail(data: {
 
                 <p style="margin:0 0 16px;font-size:16px;line-height:1.6;">
                   <strong>
-                    ITPLC 10th Edition– Equipping Teenagers and Youth for the End-Time Harvest!
+                    ITYPLC 10th Edition– Equipping Teenagers and Youth for the End-Time Harvest!
                   </strong>
                 </p>
 
@@ -566,7 +566,7 @@ function registrationConfirmationEmail(data: {
                 </p>
 
                 <p style="margin:0 0 24px;font-size:16px;line-height:1.6;">
-                  <strong>ITPLC 2027 Organising Team</strong>
+                  <strong>ITYPLC 2027 Organising Team</strong>
                 </p>
 
                 <!-- Handbook and Registration Buttons -->
@@ -579,14 +579,6 @@ function registrationConfirmationEmail(data: {
                     : ""
                 }
 
-                ${
-                  registerLink
-                    ? `<a
-                        href="${registerLink}"
-                        style="display:inline-block;background-color:#ffffff;color:#3340f5;text-decoration:none;font-size:15px;font-weight:bold;padding:14px 24px;border-radius:999px;border:1px solid #3340f5;"
-                      >Register another person</a>`
-                    : ""
-                }
 
               </td>
             </tr>
@@ -595,7 +587,7 @@ function registrationConfirmationEmail(data: {
             <tr>
               <td style="padding:20px 32px;border-top:1px solid rgba(20,23,43,0.1);">
                 <p style="margin:0;font-size:12px;color:#565b78;">
-                  © ITPLC 2027. All rights reserved.
+                  © ITYPLC 2027. All rights reserved.
                 </p>
               </td>
             </tr>
