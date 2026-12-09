@@ -10,8 +10,7 @@ import HomePage from '@/pages/public/HomePage'
 import RegistrationPage from '@/pages/public/RegistrationPage'
 import AdminDashboardPage from '@/pages/admin/AdminDashboardPage'
 import AdminLoginPage from '@/pages/admin/AdminLoginPage'
-import ExportsPage from '@/pages/admin/ExportsPage'
-import ImportsPage from '@/pages/admin/ImportsPage'
+import ImportsExportsPage from '@/pages/admin/ImportsExportsPage'
 import NotFoundPage from '@/pages/admin/NotFoundPage'
 import ParticipantsPage from '@/pages/admin/ParticipantsPage'
 import PaymentsPage from '@/pages/admin/PaymentsPage'
@@ -59,8 +58,8 @@ export const router = createBrowserRouter([
       { path: 'delegates', element: <ParticipantsPage /> },
       { path: 'zones', element: <ZonesPage /> },
       { path: 'payments', element: <PaymentsPage /> },
-      { path: 'imports', element: <ImportsPage /> },
-      { path: 'exports', element: <ExportsPage /> },
+      { path: 'imports', element: <ImportsExportsPage /> },
+      { path: 'exports', element: <ImportsExportsPage /> },
       { path: 'kingspass', element: <KingsPassPage /> },
       { path: 'tools-pass', element: <ToolsPassPage /> },
     ],

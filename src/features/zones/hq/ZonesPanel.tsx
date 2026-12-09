@@ -462,7 +462,7 @@ export function ZonesPanel({ mode, rows, loading, failed, onView, onExport, forc
                   </div>
                   <StatusText status={row.status} />
                 </div>
-                <p className="text-xs text-muted-foreground">Zone ID <span className="font-semibold text-foreground">{row.zone.zone_id_code ?? '—'}</span></p>
+                <p className="text-xs text-muted-foreground">Zone ID <span className="font-semibold text-foreground">{row.zone.zone_id_code ?? '—'}</span> — {row.zone.name}</p>
                 {analytics ? (
                   <dl className="grid grid-cols-4 gap-1.5 text-center">
                     {([['Registered', row.registered, 'bg-blue-50 text-blue-700'], ['Paid', row.paid, 'bg-emerald-50 text-emerald-700'], ['Unpaid', row.unpaid, 'bg-rose-50 text-rose-700'], ['Leaders', row.cellLeaders, 'bg-slate-100 text-slate-700']] as const).map(([label, value, tone]) => (
@@ -508,7 +508,7 @@ export function ZonesPanel({ mode, rows, loading, failed, onView, onExport, forc
                 {visible.map((row) => (
                   <tr key={row.zone.id} className="align-middle transition-colors hover:bg-muted/30">
                     <td className="max-w-64 py-2.5 pr-3 pl-4"><ZoneIdentity row={row} /></td>
-                    <td className="px-3 py-2.5 font-medium whitespace-nowrap">{row.zone.zone_id_code ?? '—'}</td>
+                    <td className="px-3 py-2.5 font-medium whitespace-nowrap">{row.zone.zone_id_code ?? '—'} — {row.zone.name}</td>
                     <td className="px-3 py-2.5"><StatusText status={row.status} /></td>
                     {analytics ? (
                       <>
