@@ -17,7 +17,7 @@ interface Props {
 }
 
 export function TopZonesCard({ rows, loading, failed, onViewAll }: Props) {
-  const top = [...(rows ?? [])].filter((row) => row.registered > 0).sort((a, b) => b.registered - a.registered).slice(0, 5)
+  const top = [...(rows ?? [])].filter((row) => row.registered > 0).sort((a, b) => b.registered - a.registered).slice(0, 25)
 
   return (
     <section aria-labelledby="topz-heading" className={panelClass}>
@@ -32,19 +32,21 @@ export function TopZonesCard({ rows, loading, failed, onViewAll }: Props) {
       {rows && top.length === 0 ? <p className="mt-5 text-sm text-muted-foreground">No registrations yet.</p> : null}
 
       {top.length > 0 ? (
-        <ol className="mt-4 divide-y divide-border">
-          {top.map((row, index) => (
-            <li key={row.zone.id} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 py-3.5 first:pt-1">
-              <span aria-hidden className={cn('grid size-6 shrink-0 place-items-center rounded-full text-xs font-bold', RANK[index] ?? 'bg-muted text-muted-foreground')}>{index + 1}</span>
-              <p className="min-w-0 flex-1 basis-32 truncate text-sm font-semibold" style={{ color: NAVY }} title={row.zone.name}>{row.zone.name}</p>
-              <div className="flex items-center gap-4 text-sm max-sm:basis-full max-sm:pl-9">
-                <span className={cn('rounded-full px-2.5 py-0.5 text-xs font-semibold tabular-nums', rateTone(row.rate))} title="Share of registered delegates who have paid">{row.rate}%</span>
-                <span className="min-w-12 text-right font-semibold tabular-nums" title="Registrations">{row.registered.toLocaleString()}</span>
-                <span className="min-w-24 text-right tabular-nums text-muted-foreground" title="Espees HQ has confirmed from this zone">{row.espees.toLocaleString()} Espees</span>
-              </div>
-            </li>
-          ))}
-        </ol>
+        <div className="mt-4 max-h-80 overflow-y-auto">
+          <ol className="divide-y divide-border">
+            {top.map((row, index) => (
+              <li key={row.zone.id} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 py-3.5 first:pt-1">
+                <span aria-hidden className={cn('grid size-6 shrink-0 place-items-center rounded-full text-xs font-bold', RANK[index] ?? 'bg-muted text-muted-foreground')}>{index + 1}</span>
+                <p className="min-w-0 flex-1 basis-32 truncate text-sm font-semibold" style={{ color: NAVY }} title={row.zone.name}>{row.zone.name}</p>
+                <div className="flex items-center gap-4 text-sm max-sm:basis-full max-sm:pl-9">
+                  <span className={cn('rounded-full px-2.5 py-0.5 text-xs font-semibold tabular-nums', rateTone(row.rate))} title="Share of registered delegates who have paid">{row.rate}%</span>
+                  <span className="min-w-12 text-right font-semibold tabular-nums" title="Registrations">{row.registered.toLocaleString()}</span>
+                  <span className="min-w-24 text-right tabular-nums text-muted-foreground" title="Espees HQ has confirmed from this zone">{row.espees.toLocaleString()} Espees</span>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </div>
       ) : null}
     </section>
   )
