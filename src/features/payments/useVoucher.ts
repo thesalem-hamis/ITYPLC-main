@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 
+import { fetchZoneAllocations } from '@/features/allocations/api'
 import { supabase } from '@/lib/supabase'
 
 import {
@@ -56,11 +57,20 @@ export function useVoucherLedger(zoneId?: string, enabled = true) {
     staleTime: 15_000,
     refetchOnWindowFocus: true,
     queryFn: async () => {
-      const [payments, submissions] = await Promise.all([
-        fetchConfirmedZonePayments(zoneId),
+      const [issuedResult, submissions] = await Promise.all([
+        // Everything HQ has issued to the zone (direct issues + confirmed top-ups)
+        // lands in approved_spaces; that is the allocated voucher balance.
+        fetchZoneAllocations()
+          .then((rows) => Object.fromEntries(
+            rows
+              .filter((row) => !zoneId || row.zone_id === zoneId)
+              .map((row) => [row.zone_id, row.approved_spaces]),
+          ) as Record<string, number>)
+          .catch(() => undefined),
         fetchVoucherSubmissions(zoneId),
       ])
-      return buildVoucherSummaries(payments, submissions)
+      const payments = issuedResult ? [] : await fetchConfirmedZonePayments(zoneId)
+      return buildVoucherSummaries(payments, submissions, issuedResult)
     },
   })
 }

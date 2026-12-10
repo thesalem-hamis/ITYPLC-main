@@ -1,7 +1,11 @@
 /**
  * Voucher accounting (shared by the zone and HQ dashboards).
  *
- *   allocated = Σ amount_received of zone payments HQ has CONFIRMED
+ *   allocated = Espees HQ has issued to the zone (zone_registration_capacity
+ *               .approved_spaces — credited both when HQ issues Espees directly
+ *               and when HQ confirms a voucher top-up and sets how many Espees
+ *               it buys; falls back to confirmed top-up amounts if the capacity
+ *               overview is unavailable)
  *   committed = Σ expected_amount of submissions still PENDING HQ review
  *   consumed  = Σ expected_amount of submissions HQ has CONFIRMED
  *   available = allocated − committed − consumed
@@ -43,6 +47,8 @@ export interface VoucherSummary {
 
 interface Accumulator {
   allocated: number
+  /** HQ-issued Espees in cents (approved_spaces), when known; overrides allocated. */
+  issued: number | null
   committed: number
   consumed: number
   pending: number
@@ -55,11 +61,12 @@ const toCents = (value: number | string | null | undefined): number => {
   return Number.isFinite(parsed) ? Math.round(parsed * 100) : 0
 }
 
-const blank = (): Accumulator => ({ allocated: 0, committed: 0, consumed: 0, pending: 0, correction: 0, confirmed: 0 })
+const blank = (): Accumulator => ({ allocated: 0, issued: null, committed: 0, consumed: 0, pending: 0, correction: 0, confirmed: 0 })
 
 function finish(zoneId: string, a: Accumulator): VoucherSummary {
-  const allocated = a.allocated / 100
-  const available = (a.allocated - a.committed - a.consumed) / 100
+  const allocatedCents = a.issued ?? a.allocated
+  const allocated = allocatedCents / 100
+  const available = (allocatedCents - a.committed - a.consumed) / 100
   return {
     zoneId,
     allocated,
@@ -81,6 +88,8 @@ export function emptyVoucher(zoneId: string): VoucherSummary {
 export function buildVoucherSummaries(
   payments: VoucherPaymentRow[],
   submissions: VoucherSubmissionRow[],
+  /** HQ-issued Espees per zone (approved_spaces). When present, this is the allocated balance. */
+  issuedByZone?: Record<string, number | string>,
 ): Record<string, VoucherSummary> {
   const byZone = new Map<string, Accumulator>()
   const bucket = (zoneId: string) => {
@@ -89,6 +98,9 @@ export function buildVoucherSummaries(
     return acc
   }
 
+  for (const [zoneId, spaces] of Object.entries(issuedByZone ?? {})) {
+    bucket(zoneId).issued = toCents(spaces)
+  }
   for (const payment of payments) {
     if (payment.status === 'confirmed') bucket(payment.zone_id).allocated += toCents(payment.amount_received)
   }

@@ -1,19 +1,33 @@
 import { useEffect } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { COUNTS_QUERY_KEY } from './api'
+import { VOUCHER_QUERY_KEY } from '@/features/payments/useVoucher'
 import { supabase } from '@/lib/supabase'
 
 export function useRegistrationRealtime() {
   const queryClient = useQueryClient()
 
   useEffect(() => {
+    // Any payment/voucher row change can move allocated, committed, consumed,
+    // used or remaining balances on either side — refresh them all.
+    const invalidatePaymentData = () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['zone-allocations'] }),
+        queryClient.invalidateQueries({ queryKey: VOUCHER_QUERY_KEY }),
+        queryClient.invalidateQueries({ queryKey: ['zone-payment-submissions'] }),
+        queryClient.invalidateQueries({ queryKey: ['zone-payment-participants'] }),
+        queryClient.invalidateQueries({ queryKey: ['zone-registration-payments'] }),
+        queryClient.invalidateQueries({ queryKey: ['issued-vouchers'] }),
+        queryClient.invalidateQueries({ queryKey: COUNTS_QUERY_KEY }),
+        queryClient.invalidateQueries({ queryKey: ['admin-dashboard'] }),
+      ])
+
     const registrationsChannel = supabase
       .channel('registration-dashboard-updates')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'registrations' }, () => {
         void Promise.all([
           queryClient.invalidateQueries({ queryKey: ['participants'] }),
-          queryClient.invalidateQueries({ queryKey: COUNTS_QUERY_KEY }),
-          queryClient.invalidateQueries({ queryKey: ['admin-dashboard'] }),
+          invalidatePaymentData(),
         ])
       })
       .subscribe()
@@ -27,28 +41,29 @@ export function useRegistrationRealtime() {
 
     const allocationsChannel = supabase
       .channel('allocation-dashboard-updates')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'allocations' }, () => {
-        void queryClient.invalidateQueries({ queryKey: ['zone-allocations'] })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'registration_allocations' }, () => {
+        void invalidatePaymentData()
       })
       .subscribe()
 
     const submissionsChannel = supabase
       .channel('payment-submission-updates')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'payment_submissions' }, () => {
-        void Promise.all([
-          queryClient.invalidateQueries({ queryKey: ['zone-payment-submissions'] }),
-          queryClient.invalidateQueries({ queryKey: COUNTS_QUERY_KEY }),
-        ])
+        void invalidatePaymentData()
+      })
+      .subscribe()
+
+    const zonePaymentsChannel = supabase
+      .channel('zone-payment-updates')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'zone_registration_payments' }, () => {
+        void invalidatePaymentData()
       })
       .subscribe()
 
     const capacityChannel = supabase
       .channel('zone-capacity-updates')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'zone_registration_capacity' }, () => {
-        void Promise.all([
-          queryClient.invalidateQueries({ queryKey: COUNTS_QUERY_KEY }),
-          queryClient.invalidateQueries({ queryKey: ['admin-dashboard'] }),
-        ])
+        void invalidatePaymentData()
       })
       .subscribe()
 
@@ -57,6 +72,7 @@ export function useRegistrationRealtime() {
       void supabase.removeChannel(zonesChannel)
       void supabase.removeChannel(allocationsChannel)
       void supabase.removeChannel(submissionsChannel)
+      void supabase.removeChannel(zonePaymentsChannel)
       void supabase.removeChannel(capacityChannel)
     }
   }, [queryClient])

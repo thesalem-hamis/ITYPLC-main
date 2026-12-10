@@ -401,7 +401,7 @@ begin
   end if;
 
   return query
-  select p.id, p.display_name, u.email, p.is_active,
+  select p.id, p.display_name, u.email::text, p.is_active,
          p.activated_at, p.invited_at, p.created_at
   from public.user_profiles p
   join auth.users u on u.id = p.id

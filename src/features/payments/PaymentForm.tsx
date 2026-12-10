@@ -23,6 +23,8 @@ interface Props {
   missingEmail: boolean
   /** Voucher shortfall for this batch (0 when it fits). Advisory only. */
   voucherShortfall: number
+  /** Hard voucher gate: set when HQ has not issued enough voucher spaces. Blocks submit. */
+  voucherBlockedReason?: string | null
 }
 
 export function PaymentForm(props: Props) {
@@ -44,7 +46,7 @@ export function PaymentForm(props: Props) {
     accept(event.dataTransfer.files[0])
   }
 
-  const blocked = submitting || selectedCount === 0 || props.missingFee || props.missingEmail
+  const blocked = submitting || selectedCount === 0 || props.missingFee || props.missingEmail || Boolean(props.voucherBlockedReason)
 
   return (
     <div className="grid gap-4">
@@ -132,6 +134,7 @@ export function PaymentForm(props: Props) {
         ) : null}
         {props.missingFee ? <p role="alert" className="text-xs text-destructive">A selected participant has an unrecognised designation and cannot be submitted until corrected.</p> : null}
         {props.missingEmail ? <p role="alert" className="text-xs text-amber-800 dark:text-amber-300">Add an email for every selected participant so they receive payment updates and their QR ticket.</p> : null}
+        {props.voucherBlockedReason ? <p role="alert" className="text-xs text-destructive">{props.voucherBlockedReason}</p> : null}
 
         <button type="submit" disabled={blocked} className={`inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-sm transition-colors hover:bg-primary/90 disabled:opacity-50 ${focusRing}`}>
           {submitting ? <LoaderCircle aria-hidden className="size-4 animate-spin" /> : <Send aria-hidden className="size-4" />}

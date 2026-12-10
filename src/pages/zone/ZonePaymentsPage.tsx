@@ -380,6 +380,7 @@ import { Plus, RefreshCw } from 'lucide-react'
 import { useMemo, useState, type FormEvent } from 'react'
 
 import { PageContainer } from '@/components/shared/PageContainer'
+import { fetchZoneAllocations } from '@/features/allocations/api'
 import {
   fetchPaymentSubmissions,
   fetchSubmissionParticipants,
@@ -409,6 +410,7 @@ export default function ZonePaymentsPage() {
 
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
   const [editingSubmission, setEditingSubmission] = useState<string | null>(null)
+  const [revisingCount, setRevisingCount] = useState(0)
   const [amount, setAmount] = useState('')
   const [reference, setReference] = useState('')
   const [evidence, setEvidence] = useState<File | null>(null)
@@ -426,6 +428,43 @@ export default function ZonePaymentsPage() {
     queryFn: () => fetchPaymentSubmissions(),
   })
   const { voucher, isPending: voucherPending, refetch: refetchVoucher } = useZoneVoucher(zoneId)
+  // Voucher spaces HQ has issued to this zone (RLS scopes the overview to the
+  // zone's own row). A zone may only select/submit within its unused spaces;
+  // the submit RPC enforces the same gate server-side, counting reservations
+  // from other pending submissions.
+  const allocations = useQuery({
+    queryKey: ['zone-allocations'],
+    queryFn: fetchZoneAllocations,
+    enabled: Boolean(zoneId),
+  })
+  const zoneAllocation = allocations.data?.find((row) => row.zone_id === zoneId)
+  const voucherSpacesKnown = zoneAllocation !== undefined
+  const approvedSpaces = zoneAllocation?.approved_spaces ?? 0
+  const remainingSpaces = zoneAllocation?.remaining_spaces ?? 0
+  const selectionCap = voucherSpacesKnown ? remainingSpaces + revisingCount : null
+
+  const voucherBlockedReason = allocations.isError
+    ? 'Your issued voucher balance could not be loaded. Refresh the page or try again before submitting.'
+    : !voucherSpacesKnown
+    ? 'Checking your issued voucher balance…'
+    : approvedSpaces <= 0
+      ? 'No voucher has been issued to your zone yet. Ask HQ to issue Espees voucher, you cannot submit a payment until they do.'
+      : selectedIds.size > (selectionCap ?? 0)
+        ? `You selected ${selectedIds.size} delegates but only ${selectionCap} unused voucher space(s) remain. Reduce the selection or ask HQ to issue more voucher.`
+        : null
+
+  function handleSelectionChange(next: Set<string>) {
+    if (selectionCap !== null && next.size > selectionCap) {
+      setFormError(
+        approvedSpaces <= 0
+          ? 'No voucher has been issued to your zone yet. Ask HQ to issue Espees voucher before selecting delegates for payment.'
+          : `Your unused voucher covers ${selectionCap} more delegate(s). Reduce the selection or contact HQ for more voucher.`,
+      )
+      return
+    }
+    setSelectedIds(next)
+    setJustSubmitted(false)
+  }
 
   const selectedRows = useMemo(
     () => (participants.data ?? []).filter((row) => selectedIds.has(row.id)),
@@ -455,6 +494,7 @@ export default function ZonePaymentsPage() {
       if (selectedIds.size === 0) throw new Error('Select at least one participant.')
       if (selectedIds.size > 500) throw new Error('A payment submission can include up to 500 participants.')
       if (missingFee) throw new Error('A selected participant has no approved registration fee.')
+      if (voucherBlockedReason) throw new Error(voucherBlockedReason)
       if (!evidence) throw new Error('Upload the payment evidence file.')
       const received = Number(amount)
       if (!Number.isFinite(received) || received < 0) throw new Error('Enter a valid payment amount.')
@@ -473,6 +513,7 @@ export default function ZonePaymentsPage() {
     onSuccess: async (result) => {
       setSelectedIds(new Set())
       setEditingSubmission(null)
+      setRevisingCount(0)
       setAmount('')
       setReference('')
       setEvidence(null)
@@ -487,6 +528,7 @@ export default function ZonePaymentsPage() {
         queryClient.invalidateQueries({ queryKey: ['zone-payment-participants'] }),
         queryClient.invalidateQueries({ queryKey: ['zone-payment-submissions'] }),
         queryClient.invalidateQueries({ queryKey: ['participants'] }),
+        queryClient.invalidateQueries({ queryKey: ['zone-allocations'] }),
         queryClient.invalidateQueries({ queryKey: VOUCHER_QUERY_KEY }),
       ])
     },
@@ -498,6 +540,7 @@ export default function ZonePaymentsPage() {
     try {
       const rows = await fetchSubmissionParticipants(submission.id)
       setEditingSubmission(submission.id)
+      setRevisingCount(rows.length)
       setSelectedIds(new Set(rows.map((row) => row.id)))
       setAmount(String(submission.amount_received))
       setReference(submission.reference ?? '')
@@ -512,6 +555,7 @@ export default function ZonePaymentsPage() {
 
   function cancelRevision() {
     setEditingSubmission(null)
+    setRevisingCount(0)
     setSelectedIds(new Set())
     setAmount('')
     setReference('')
@@ -526,7 +570,7 @@ export default function ZonePaymentsPage() {
   }
 
   function refreshAll() {
-    void Promise.all([participants.refetch(), submissions.refetch(), refetchVoucher()])
+    void Promise.all([participants.refetch(), submissions.refetch(), refetchVoucher(), allocations.refetch()])
   }
 
   return (
@@ -553,6 +597,11 @@ export default function ZonePaymentsPage() {
       {formError ? <p role="alert" className="rounded-2xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive">{formError}</p> : null}
 
       <VoucherStatCards voucher={voucher} loading={voucherPending} />
+      {voucherSpacesKnown && approvedSpaces <= 0 ? (
+        <p role="alert" className="rounded-2xl border border-amber-600/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-800 dark:text-amber-300">
+          HQ has not issued any voucher to your zone yet. You can prepare your delegate list, but payments can only be submitted after HQ issues Espees voucher to your zone.
+        </p>
+      ) : null}
       <PaymentStepper current={step} />
 
       <form onSubmit={handleSubmit} className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
@@ -561,7 +610,7 @@ export default function ZonePaymentsPage() {
           loading={participants.isPending}
           failed={participants.isError}
           selectedIds={selectedIds}
-          onSelectionChange={(next) => { setSelectedIds(next); setJustSubmitted(false) }}
+          onSelectionChange={handleSelectionChange}
           onSaveEmail={async (id, email) => { await saveEmail.mutateAsync({ id, email }) }}
         />
         <div className="grid gap-3">
@@ -580,6 +629,7 @@ export default function ZonePaymentsPage() {
             missingFee={missingFee}
             missingEmail={missingEmail}
             voucherShortfall={hasSelection && voucherCheck ? voucherCheck.shortfall : 0}
+            voucherBlockedReason={voucherBlockedReason}
           />
           {editingSubmission ? (
             <button type="button" onClick={cancelRevision} className={`h-10 rounded-xl border border-border text-sm font-semibold hover:bg-muted ${focusRing}`}>Cancel correction</button>
