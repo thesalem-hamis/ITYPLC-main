@@ -6,6 +6,7 @@ import { PageContainer } from '@/components/shared/PageContainer'
 import { NAVY } from '@/features/auth/authStyles'
 import { fetchZoneAllocations } from '@/features/allocations/api'
 import { fetchHqDaily, fetchHqSummary } from '@/features/dashboard/hq/hqApi'
+import { fetchDelegateProgress } from '@/features/dashboard/api'
 import { downloadCsv } from '@/features/participants/hq/delegatesCsv'
 import { fetchZoneAnalytics } from '@/features/zones/api'
 import { TopZonesCard } from '@/features/zones/hq/TopZonesCard'
@@ -26,6 +27,7 @@ export default function ZonesPage() {
   const directory = useQuery({ queryKey: ZONE_DIRECTORY_KEY, queryFn: fetchZoneDirectory })
   const analytics = useQuery({ queryKey: ['zone-analytics'], queryFn: fetchZoneAnalytics })
   const allocations = useQuery({ queryKey: ['zone-allocations'], queryFn: fetchZoneAllocations })
+  const targets = useQuery({ queryKey: ['admin-dashboard', 'delegate-targets'], queryFn: fetchDelegateProgress })
   const summary = useQuery({ queryKey: ['admin-dashboard'], queryFn: fetchHqSummary })
   const daily = useQuery({ queryKey: ['hq-dashboard', 'daily'], queryFn: () => fetchHqDaily(90), staleTime: 60_000 })
 
@@ -34,8 +36,8 @@ export default function ZonesPage() {
   const [forcedSort, setForcedSort] = useState<ZoneSort | undefined>()
 
   const rows = useMemo(
-    () => (directory.data && analytics.data ? buildZoneRows(directory.data, analytics.data, allocations.data ?? []) : undefined),
-    [directory.data, analytics.data, allocations.data],
+    () => (directory.data && analytics.data ? buildZoneRows(directory.data, analytics.data, allocations.data ?? [], targets.data ?? []) : undefined),
+    [directory.data, analytics.data, allocations.data, targets.data],
   )
   const loading = directory.isPending || analytics.isPending
   const failed = directory.isError || analytics.isError
@@ -43,12 +45,13 @@ export default function ZonesPage() {
 
   function exportZones(list: ZoneSummary[]) {
     downloadCsv(`itplc-zones-${new Date().toISOString().slice(0, 10)}.csv`, [
-      ['Zone ID', 'Zone Name', 'Status', 'Registrations', 'Paid', 'Unpaid', 'Pending', 'Zone Managers', 'Cell Leaders', 'Confirmed Espees', 'Activated', 'Admin Email'],
+      ['Zone ID', 'Zone Name', 'Status', 'Registrations', 'Delegate Target', 'Paid', 'Unpaid', 'Pending', 'Zone Managers', 'Cell Leaders', 'Confirmed Espees', 'Activated', 'Admin Email'],
       ...list.map((r) => [
         r.zone.zone_id_code ?? '',
         r.zone.name,
         STATUS_LABEL[r.status],
         String(r.registered),
+        String(r.target),
         String(r.paid),
         String(r.unpaid),
         String(r.pending),

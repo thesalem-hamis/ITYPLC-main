@@ -31,6 +31,8 @@ export interface ZoneSummary {
   analytics: ZoneAnalytics | undefined
   status: ZoneStatus
   registered: number
+  /** 2027 delegate target for the zone (0 = none set). Zones may exceed it. */
+  target: number
   paid: number
   unpaid: number
   pending: number
@@ -42,9 +44,15 @@ export interface ZoneSummary {
   rate: number
 }
 
-export function buildZoneRows(directory: DirectoryZone[], analytics: ZoneAnalytics[], allocations: ZoneAllocation[]): ZoneSummary[] {
+export function buildZoneRows(
+  directory: DirectoryZone[],
+  analytics: ZoneAnalytics[],
+  allocations: ZoneAllocation[],
+  targets: readonly { zone_id: string; target: number }[] = [],
+): ZoneSummary[] {
   const stats = new Map(analytics.map((row) => [row.zone_id, row]))
   const espees = new Map(allocations.map((row) => [row.zone_id, Number(row.confirmed_amount)]))
+  const targetByZone = new Map(targets.map((row) => [row.zone_id, row.target]))
   return directory.map((zone) => {
     const row = stats.get(zone.id)
     const registered = row?.total_registered ?? 0
@@ -54,6 +62,7 @@ export function buildZoneRows(directory: DirectoryZone[], analytics: ZoneAnalyti
       analytics: row,
       status: zoneStatus(zone),
       registered,
+      target: targetByZone.get(zone.id) ?? 0,
       paid,
       unpaid: row?.unpaid ?? 0,
       pending: row?.pending ?? 0,

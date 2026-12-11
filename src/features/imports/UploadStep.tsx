@@ -50,7 +50,7 @@ export function UploadStep({ onFile, reading, error }: UploadStepProps) {
         </div>
         <div className="mt-5 flex flex-wrap gap-2">
           <a
-            href="/ITYPLC%202027%20Delegate%20Upload%20Template.xlsx"
+            href="/assets/ITYPLC%202027%20Delegate%20Upload%20Template.xlsx"
             download="ITYPLC 2027 Delegate Upload Template.xlsx"
             className={cn(glassButton, 'max-sm:w-full max-sm:justify-center')}
           >

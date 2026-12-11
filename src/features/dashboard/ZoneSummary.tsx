@@ -143,12 +143,14 @@ import { Link } from 'react-router-dom'
 import { paths } from '@/app/router/paths'
 import espeesLogo from '@/assets/espees.png'
 import { BLUE, NAVY, PINK } from '@/features/auth/authStyles'
-import { COUNTS_QUERY_KEY, fetchRegistrationCounts } from './api'
+import { COUNTS_QUERY_KEY, fetchRegistrationCounts, fetchZoneDelegateTarget } from './api'
 import { ZoneSummarySkeleton } from './ZoneSummarySkeleton'
 
 interface StatCardProps {
   label: string
   value: number
+  /** Shown smaller after the value, e.g. " / 1,700" for a delegate target */
+  valueSuffix?: string
   note: ReactNode
   /** Pass an icon, or an image (like a logo) to show in the circle instead */
   icon?: LucideIcon
@@ -157,7 +159,7 @@ interface StatCardProps {
 }
 
 /** One cell of the joined stat strip. The strip draws the borders and dividers, so a cell has none of its own. */
-function StatCard({ label, value, note, icon: Icon, image, color }: StatCardProps) {
+function StatCard({ label, value, valueSuffix, note, icon: Icon, image, color }: StatCardProps) {
   return (
     <div className="flex items-start gap-4 bg-card p-4">
       <span className="grid size-11 shrink-0 place-items-center rounded-full bg-muted/70" style={{ color }}>
@@ -171,6 +173,7 @@ function StatCard({ label, value, note, icon: Icon, image, color }: StatCardProp
         <dt className="text-sm font-medium text-muted-foreground">{label}</dt>
         <dd className="mt-1 font-display text-3xl leading-none font-bold tracking-tight tabular-nums" style={{ color: NAVY }}>
           {value.toLocaleString()}
+          {valueSuffix ? <span className="text-xl font-semibold text-muted-foreground"> {valueSuffix}</span> : null}
         </dd>
         <dd className="mt-2 text-xs text-muted-foreground">{note}</dd>
       </dl>
@@ -180,6 +183,11 @@ function StatCard({ label, value, note, icon: Icon, image, color }: StatCardProp
 
 export function ZoneSummary() {
   const counts = useQuery({ queryKey: COUNTS_QUERY_KEY, queryFn: fetchRegistrationCounts })
+  // Nested under the counts key, so live registration changes refresh this too.
+  const delegateTarget = useQuery({
+    queryKey: [...COUNTS_QUERY_KEY, 'delegate-target'],
+    queryFn: fetchZoneDelegateTarget,
+  })
 
   if (counts.isError) {
     return (
@@ -201,12 +209,40 @@ export function ZoneSummary() {
   const used = counts.data?.usedSpaces ?? 0
   const remaining = counts.data?.remainingSpaces ?? 0
   const share = (n: number) => (total > 0 ? Math.round((n / total) * 100) : 0)
+  const target = delegateTarget.data ?? null
+  const targetPct = target && target > 0 ? (total / target) * 100 : 0
+  const targetPctLabel = targetPct >= 10 ? String(Math.round(targetPct)) : String(Math.round(targetPct * 10) / 10)
 
   return (
     // One rounded frame. The 1px gaps show the border colour through, which gives clean dividers
     // whether the strip is 1, 2 or 4 columns wide.
     <div className="grid gap-px overflow-hidden rounded-2xl border border-border bg-border sm:grid-cols-2 xl:grid-cols-4">
-      <StatCard label="Registered" value={total} note="All registrations in your zone" icon={Users} color={NAVY} />
+      <StatCard
+        label="Registered"
+        value={total}
+        valueSuffix={target ? `/ ${target.toLocaleString()}` : undefined}
+        note={
+          target ? (
+            <span className="block">
+              <span>{total > target ? `${targetPctLabel}% of delegate target · ${(total - target).toLocaleString()} over target` : `${targetPctLabel}% of delegate target · ${Math.max(target - total, 0).toLocaleString()} to go`}</span>
+              <span
+                role="progressbar"
+                aria-label="Progress to delegate target"
+                aria-valuemin={0}
+                aria-valuemax={target}
+                aria-valuenow={Math.min(total, target)}
+                className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-muted"
+              >
+                <span className="block h-full rounded-full transition-[width] duration-500 motion-reduce:transition-none" style={{ width: `${Math.min(targetPct, 100)}%`, backgroundColor: BLUE }} />
+              </span>
+            </span>
+          ) : (
+            'All registrations in your zone'
+          )
+        }
+        icon={Users}
+        color={NAVY}
+      />
       <StatCard label="Paid" value={paid} note={`${share(paid)}% of registered`} icon={BadgeCheck} color={BLUE} />
       <StatCard label="Unpaid" value={unpaid} note={`${share(unpaid)}% of registered`} icon={Hourglass} color={PINK} />
       <StatCard

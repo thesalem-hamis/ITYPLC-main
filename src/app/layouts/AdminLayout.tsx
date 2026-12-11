@@ -36,7 +36,7 @@
 //   )
 // }
 
-import { CreditCard, FileInput, FileSpreadsheet, KeyRound, LayoutDashboard, MapPinned, Users } from 'lucide-react'
+import { CreditCard, FileInput, FileSpreadsheet, KeyRound, LayoutDashboard, MapPinned, Target, Users } from 'lucide-react'
 
 import { paths } from '@/app/router/paths'
 import type { PortalNavGroup } from '@/components/shared/portalNav'
@@ -55,6 +55,7 @@ const groups: PortalNavGroup[] = [
       { to: paths.admin.delegates, label: 'Delegates', icon: Users },
       { to: paths.admin.zones, label: 'Zones', icon: MapPinned },
       { to: paths.admin.payments, label: 'Payments', icon: CreditCard },
+      { to: paths.admin.delegateTargets, label: 'Delegate Targets', icon: Target },
     ],
   },
   {

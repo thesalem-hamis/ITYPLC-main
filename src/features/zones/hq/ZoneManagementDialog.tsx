@@ -421,6 +421,7 @@ import {
   type ZoneAnalytics,
   type ZoneRow,
 } from '@/features/zones/api'
+import { fetchZoneDelegateProgress } from '@/features/dashboard/api'
 import { useAuth } from '@/lib/auth-context'
 
 const inputClassName =
@@ -458,9 +459,15 @@ function CodeBox({ code }: { code: string }) {
   )
 }
 
-function AnalyticsStats({ analytics }: { analytics: ZoneAnalytics }) {
-  const stats = [
-    { label: 'Registered', value: analytics.total_registered },
+function AnalyticsStats({ analytics, target, registered }: { analytics: ZoneAnalytics; target?: number | null; registered?: number }) {
+  const registeredCount = registered ?? analytics.total_registered
+  const overTarget = target != null && target > 0 && registeredCount > target
+  const stats: { label: string; value: string | number; note?: string }[] = [
+    {
+      label: 'Registered / Target',
+      value: target != null && target > 0 ? `${registeredCount.toLocaleString()} / ${target.toLocaleString()}` : registeredCount,
+      note: overTarget ? `${(registeredCount - (target ?? 0)).toLocaleString()} over target` : undefined,
+    },
     { label: 'Paid', value: analytics.paid },
     { label: 'Unpaid', value: analytics.unpaid },
     { label: 'Zone managers', value: analytics.zone_managers },
@@ -473,6 +480,7 @@ function AnalyticsStats({ analytics }: { analytics: ZoneAnalytics }) {
         <div key={stat.label} className="rounded-xl bg-muted/40 px-4 py-3">
           <dt className="text-xs text-muted-foreground">{stat.label}</dt>
           <dd className="mt-1 font-display text-xl font-bold tabular-nums">{stat.value}</dd>
+          {stat.note ? <dd className="mt-0.5 text-xs font-medium text-emerald-600">{stat.note}</dd> : null}
         </div>
       ))}
     </dl>
@@ -493,6 +501,10 @@ function ZoneDetail({ zone, analytics }: { zone: ZoneRow; analytics?: ZoneAnalyt
   const staff = useQuery({
     queryKey: ['zone-staff', zone.id],
     queryFn: () => fetchZoneStaff(zone.id),
+  })
+  const delegateProgress = useQuery({
+    queryKey: ['admin-dashboard', 'delegate-targets', zone.id],
+    queryFn: () => fetchZoneDelegateProgress(zone.id),
   })
   const history = useQuery({
     queryKey: ['zone-history', zone.id],
@@ -568,7 +580,7 @@ function ZoneDetail({ zone, analytics }: { zone: ZoneRow; analytics?: ZoneAnalyt
         </div>
       </dl>
 
-      {analytics ? <AnalyticsStats analytics={analytics} /> : null}
+      {analytics ? <AnalyticsStats analytics={analytics} target={delegateProgress.data?.target} registered={delegateProgress.data?.registered} /> : null}
 
       {error && (
         <p role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm font-medium text-destructive">

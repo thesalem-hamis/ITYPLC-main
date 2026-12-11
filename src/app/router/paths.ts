@@ -21,6 +21,7 @@ export const paths = {
     importsExports: '/admin/imports',
     kingspass: '/admin/kingspass',
     toolsPass: '/admin/tools-pass',
+    delegateTargets: '/admin/delegate-targets',
   },
   zone: {
     login: '/zone/login',

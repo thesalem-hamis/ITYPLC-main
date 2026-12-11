@@ -198,7 +198,7 @@
 //                   <Th>Status</Th>
 //                   {analytics ? (
 //                     <>
-//                       <SortTh label="Registrations" k="registered" sort={sort} onSort={changeSort} className="text-right" />
+//                       <SortTh label="Registered / Target" k="registered" sort={sort} onSort={changeSort} className="text-right" />
 //                       <SortTh label="Paid" k="paid" sort={sort} onSort={changeSort} className="text-right" />
 //                       <SortTh label="Unpaid" k="unpaid" sort={sort} onSort={changeSort} className="text-right" />
 //                       <SortTh label="Cell Leaders" k="cellLeaders" sort={sort} onSort={changeSort} className="text-right" />
@@ -465,7 +465,7 @@ export function ZonesPanel({ mode, rows, loading, failed, onView, onExport, forc
                 <p className="text-xs text-muted-foreground">Zone ID <span className="font-semibold text-foreground">{row.zone.zone_id_code ?? '—'}</span> — {row.zone.name}</p>
                 {analytics ? (
                   <dl className="grid grid-cols-4 gap-1.5 text-center">
-                    {([['Registered', row.registered, 'bg-blue-50 text-blue-700'], ['Paid', row.paid, 'bg-emerald-50 text-emerald-700'], ['Unpaid', row.unpaid, 'bg-rose-50 text-rose-700'], ['Leaders', row.cellLeaders, 'bg-slate-100 text-slate-700']] as const).map(([label, value, tone]) => (
+                    {([['Registered / Target', row.target > 0 ? `${row.registered.toLocaleString()} / ${row.target.toLocaleString()}` : row.registered.toLocaleString(), 'bg-blue-50 text-blue-700'], ['Paid', row.paid, 'bg-emerald-50 text-emerald-700'], ['Unpaid', row.unpaid, 'bg-rose-50 text-rose-700'], ['Leaders', row.cellLeaders, 'bg-slate-100 text-slate-700']] as const).map(([label, value, tone]) => (
                       <div key={label} className={cn('rounded-lg px-1 py-1.5', tone)}>
                         <dt className="truncate text-[10px] opacity-80">{label}</dt>
                         <dd className="text-sm font-bold tabular-nums">{value.toLocaleString()}</dd>
@@ -493,7 +493,7 @@ export function ZonesPanel({ mode, rows, loading, failed, onView, onExport, forc
                   <Th>Status</Th>
                   {analytics ? (
                     <>
-                      <SortTh label="Registrations" k="registered" sort={sort} onSort={changeSort} className="text-right" />
+                      <SortTh label="Registered / Target" k="registered" sort={sort} onSort={changeSort} className="text-right" />
                       <SortTh label="Paid" k="paid" sort={sort} onSort={changeSort} className="text-right" />
                       <SortTh label="Unpaid" k="unpaid" sort={sort} onSort={changeSort} className="text-right" />
                       <SortTh label="Cell Leaders" k="cellLeaders" sort={sort} onSort={changeSort} className="text-right" />
@@ -512,7 +512,7 @@ export function ZonesPanel({ mode, rows, loading, failed, onView, onExport, forc
                     <td className="px-3 py-2.5"><StatusText status={row.status} /></td>
                     {analytics ? (
                       <>
-                        <td className="px-3 py-2.5 text-right font-medium tabular-nums">{row.registered.toLocaleString()}</td>
+                        <td className="px-3 py-2.5 text-right font-medium tabular-nums whitespace-nowrap">{row.registered.toLocaleString()}{row.target > 0 ? <span className="text-muted-foreground"> / {row.target.toLocaleString()}</span> : null}</td>
                         <td className="px-3 py-2.5 text-right font-medium text-emerald-600 tabular-nums">{row.paid.toLocaleString()}</td>
                         <td className={cn('px-3 py-2.5 text-right font-medium tabular-nums', row.unpaid > 0 ? 'text-rose-600' : 'text-muted-foreground')}>{row.unpaid.toLocaleString()}</td>
                         <td className="px-3 py-2.5 text-right tabular-nums">{row.cellLeaders.toLocaleString()}</td>

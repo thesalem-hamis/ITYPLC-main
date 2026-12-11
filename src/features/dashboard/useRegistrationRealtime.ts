@@ -67,6 +67,16 @@ export function useRegistrationRealtime() {
       })
       .subscribe()
 
+    const targetsChannel = supabase
+      .channel('delegate-target-updates')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'zone_delegate_targets' }, () => {
+        void Promise.all([
+          queryClient.invalidateQueries({ queryKey: ['admin-dashboard'] }),
+          queryClient.invalidateQueries({ queryKey: COUNTS_QUERY_KEY }),
+        ])
+      })
+      .subscribe()
+
     return () => {
       void supabase.removeChannel(registrationsChannel)
       void supabase.removeChannel(zonesChannel)
@@ -74,6 +84,7 @@ export function useRegistrationRealtime() {
       void supabase.removeChannel(submissionsChannel)
       void supabase.removeChannel(zonePaymentsChannel)
       void supabase.removeChannel(capacityChannel)
+      void supabase.removeChannel(targetsChannel)
     }
   }, [queryClient])
 }

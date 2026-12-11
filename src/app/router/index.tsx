@@ -26,6 +26,7 @@ import ZoneAddDelegatePage from '@/pages/zone/ZoneAddDelegatePage'
 import TicketPage from '@/pages/public/TicketPage'
 import ToolsPassPage from '@/pages/admin/ToolsPassPage'
 import KingsPassPage from '@/pages/admin/KingsPassPage'
+import DelegateTargetsPage from '@/pages/admin/DelegateTargetsPage'
 
 // Private areas sit behind RequireRole (a UX guard; Row Level Security is the
 // real enforcement).
@@ -62,6 +63,7 @@ export const router = createBrowserRouter([
       { path: 'exports', element: <ImportsExportsPage /> },
       { path: 'kingspass', element: <KingsPassPage /> },
       { path: 'tools-pass', element: <ToolsPassPage /> },
+      { path: 'delegate-targets', element: <DelegateTargetsPage /> },
     ],
   },
   {

@@ -454,6 +454,25 @@ export type Database = {
         }
         Relationships: []
       }
+      zone_delegate_targets: {
+        Row: {
+          zone_id: string
+          target: number
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          zone_id: string
+          target: number
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          target?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
       zone_registration_payments: {
         Row: {
           id: string
@@ -759,6 +778,18 @@ export type Database = {
           remaining_spaces: number
           confirmed_amount: number
           confirmed_payments: number
+        }
+        Relationships: []
+      }
+      zone_delegate_progress: {
+        Row: {
+          zone_id: string
+          zone_name: string
+          zone_id_code: string | null
+          target: number
+          registered: number
+          remaining: number
+          pct: number
         }
         Relationships: []
       }
