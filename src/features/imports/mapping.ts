@@ -16,30 +16,30 @@ export interface FieldInfo {
 }
 
 export const FIELDS: readonly FieldInfo[] = [
-  { header: 'Name', label: 'First name', hint: 'Their given name', aliases: ['name', 'firstname', 'first', 'givenname', 'forename'] },
   { header: 'Surname', label: 'Surname', hint: 'Their family name', aliases: ['surname', 'lastname', 'last', 'familyname'] },
+  { header: 'Name', label: 'First name', hint: 'Their given name', aliases: ['name', 'firstname', 'first', 'givenname', 'forename'] },
+  { header: 'Title', label: 'Title', hint: `One of: ${TITLES.join(', ')}`, aliases: ['title', 'salutation'] },
+  { header: 'Designation', label: 'Designation', hint: 'Must be one of the approved designations', aliases: ['designation', 'role', 'position'] },
   {
     header: 'KingsChat Username',
     label: 'KingsChat username',
     hint: 'No spaces. A leading @ is removed',
     aliases: ['kingschatusername', 'kingschat', 'kingschathandle', 'kingschatid', 'kcusername', 'username'],
   },
-  { header: 'Designation', label: 'Designation', hint: 'Must be one of the approved designations', aliases: ['designation', 'role', 'position'] },
-  { header: 'Title', label: 'Title', hint: `One of: ${TITLES.join(', ')}`, aliases: ['title', 'salutation'] },
+  { header: 'Phone Number', label: 'Phone number', hint: 'Digits, may start with + country code', aliases: ['phonenumber', 'phone', 'phoneno', 'mobile', 'mobilenumber', 'telephone', 'tel', 'contactnumber'] },
   { header: 'Age Range', label: 'Age range', hint: `One of: ${AGE_RANGES.join(', ')}`, aliases: ['agerange', 'agegroup', 'age'] },
-  { header: 'Payment Status', label: 'Paid?', hint: 'Yes or No', aliases: ['paymentstatus', 'payment', 'paid', 'haspaid'] },
 ]
 
 const squash = (value: string) => value.replace(/^\uFEFF/, '').toLowerCase().replace(/[^a-z0-9]/g, '')
 
 export const emptyMapping = (): Mapping => ({
-  Name: null,
   Surname: null,
-  'KingsChat Username': null,
-  Designation: null,
+  Name: null,
   Title: null,
+  Designation: null,
+  'KingsChat Username': null,
+  'Phone Number': null,
   'Age Range': null,
-  'Payment Status': null,
 })
 
 /** Guesses which file column belongs to which field. A column is never given to two fields. */
@@ -113,7 +113,10 @@ export function ignoredColumnNotices(headers: readonly string[], mapping: Mappin
   if (unused.some((header) => /^zone( id)?$/i.test(header))) {
     notices.push('Zone columns are ignored. Every delegate is added to your own zone.')
   }
-  const others = unused.filter((header) => !/guardian|parent/i.test(header) && !/^zone( id)?$/i.test(header))
+  if (unused.some((header) => /payment|paid/i.test(header))) {
+    notices.push('Payment status is not part of the template. Imported delegates always start unpaid.')
+  }
+  const others = unused.filter((header) => !/guardian|parent/i.test(header) && !/^zone( id)?$/i.test(header) && !/payment|paid/i.test(header))
   if (others.length > 0) notices.push(`Columns you did not match were ignored: ${others.join(', ')}.`)
   return notices
 }

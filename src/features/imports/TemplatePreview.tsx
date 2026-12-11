@@ -8,9 +8,9 @@ const pick = (list: readonly string[], i: number) => list[i % list.length] ?? ''
 
 // Built from the real allowed values, so the example can never drift from what the check accepts.
 const SAMPLE_ROWS: string[][] = [
-  ['Tolu', 'Adeyemi', 'toluadeyemi', pick(DESIGNATIONS, 9), pick(TITLES, 1), pick(AGE_RANGES, 0), 'No'],
-  ['Chidi', 'Okafor', 'chidiokafor', pick(DESIGNATIONS, 6), pick(TITLES, 0), pick(AGE_RANGES, 1), 'Yes'],
-  ['Amara', 'Nwosu', 'amaranwosu', pick(DESIGNATIONS, 4), pick(TITLES, 1), pick(AGE_RANGES, 0), 'No'],
+  ['Adeyemi', 'Tolu', pick(TITLES, 1), pick(DESIGNATIONS, 9), 'toluadeyemi', '+2348012345678', pick(AGE_RANGES, 0)],
+  ['Okafor', 'Chidi', pick(TITLES, 0), pick(DESIGNATIONS, 6), 'chidiokafor', '+2348098765432', pick(AGE_RANGES, 1)],
+  ['Nwosu', 'Amara', pick(TITLES, 1), pick(DESIGNATIONS, 4), 'amaranwosu', '+2347051234567', pick(AGE_RANGES, 0)],
 ]
 
 /** A literal picture of the template: the real headings, then three filled-in example rows. */
@@ -31,7 +31,7 @@ export function TemplatePreview() {
           </thead>
           <tbody className="divide-y divide-border">
             {SAMPLE_ROWS.map((row) => (
-              <tr key={row[2]}>
+              <tr key={row[4] + row[1]}>
                 {row.map((cell, i) => (
                   <td key={TEMPLATE_HEADERS[i]} className={i === 0 ? 'px-4 py-3 font-semibold whitespace-nowrap' : 'px-4 py-3 whitespace-nowrap text-muted-foreground'}>
                     {cell}
@@ -63,8 +63,8 @@ export function TemplatePreview() {
             <dd className="inline">{AGE_RANGES.join(', ')}</dd>
           </div>
           <div>
-            <dt className="inline font-semibold text-foreground">Payment Status: </dt>
-            <dd className="inline">Yes or No, for every row</dd>
+            <dt className="inline font-semibold text-foreground">Phone Number: </dt>
+            <dd className="inline">Digits, may start with + country code</dd>
           </div>
         </dl>
       </details>

@@ -151,13 +151,13 @@ import { AGE_RANGES, DESIGNATIONS, TITLES } from '@/types/domain'
 type Fields = Record<(typeof TEMPLATE_HEADERS)[number], string>
 
 const initialFields: Fields = {
-  Name: '',
   Surname: '',
-  'KingsChat Username': '',
-  Designation: '',
+  Name: '',
   Title: '',
+  Designation: '',
+  'KingsChat Username': '',
+  'Phone Number': '',
   'Age Range': '',
-  'Payment Status': 'No',
 }
 
 const inputClass =
@@ -210,6 +210,7 @@ export default function ZoneAddDelegatePage() {
         designation: row.designation,
         title: row.title,
         age_group: row.age_range,
+        phone: row.phone,
         zone_id: profile.zone_id,
         registration_status: 'registered',
         payment_status: 'unpaid',
@@ -282,6 +283,10 @@ export default function ZoneAddDelegatePage() {
 
             <Field label="KingsChat Username" className="sm:col-span-2">
               <input required placeholder="Without the @" className={inputClass} value={fields['KingsChat Username']} onChange={set('KingsChat Username')} />
+            </Field>
+
+            <Field label="Phone Number" className="sm:col-span-2">
+              <input required type="tel" placeholder="e.g. +2348012345678" className={inputClass} value={fields['Phone Number']} onChange={set('Phone Number')} />
             </Field>
 
             <Field label="Title">

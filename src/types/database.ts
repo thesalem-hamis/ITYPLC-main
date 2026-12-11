@@ -688,6 +688,7 @@ export type Database = {
           designation: string | null
           title: string | null
           age_group: string | null
+          phone: string | null
           zone_id: string | null
           payment_status: string | null
           registration_source: string

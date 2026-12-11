@@ -1,4 +1,4 @@
-import { Download, LoaderCircle, TriangleAlert, Upload } from 'lucide-react'
+import { Download, FileSpreadsheet, LoaderCircle, TriangleAlert, Upload } from 'lucide-react'
 import { useState, type DragEvent } from 'react'
 
 import { BLUE, PINK } from '@/features/auth/authStyles'
@@ -48,14 +48,25 @@ export function UploadStep({ onFile, reading, error }: UploadStepProps) {
         <div className="mt-5 min-w-0">
           <TemplatePreview />
         </div>
-        <button
-          type="button"
-          className={cn(glassButton, 'mt-5 max-sm:w-full max-sm:justify-center')}
-          onClick={() => downloadTextFile('itplc-2027-participants-template.csv', templateCsv())}
-        >
-          <Download aria-hidden className="size-4" />
-          Download template
-        </button>
+        <div className="mt-5 flex flex-wrap gap-2">
+          <button
+            type="button"
+            className={cn(glassButton, 'max-sm:w-full max-sm:justify-center')}
+            onClick={() => downloadTextFile('ityplc-2027-participants-template.csv', templateCsv())}
+          >
+            <Download aria-hidden className="size-4" />
+            Download template (CSV)
+          </button>
+          <a
+            href="/templates/delegate-bulk-upload-template.xlsx"
+            download
+            className={cn(glassButton, 'max-sm:w-full max-sm:justify-center')}
+          >
+            <FileSpreadsheet aria-hidden className="size-4" />
+            Download Excel template
+          </a>
+        </div>
+        <p className="mt-2 text-xs text-muted-foreground">The Excel template has dropdowns for Title, Designation and Age Range. Fill it in, then Save As CSV and upload that file.</p>
       </section>
 
       <section className={cn(card, 'min-w-0 p-4 sm:p-6')}>

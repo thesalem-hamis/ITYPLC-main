@@ -23,7 +23,7 @@ interface ReviewStepProps {
   saveError: boolean
 }
 
-const rowName = (row: PreviewRow) => (row.data ? `${row.data.first_name} ${row.data.surname}` : `${row.cells[0] ?? ''} ${row.cells[1] ?? ''}`.trim() || '(blank)')
+const rowName = (row: PreviewRow) => (row.data ? `${row.data.first_name} ${row.data.surname}` : `${row.cells[1] ?? ''} ${row.cells[0] ?? ''}`.trim() || '(blank)')
 
 interface RowCheckProps {
   row: PreviewRow
@@ -155,19 +155,19 @@ export function ReviewStep({ fileName, parsed, onBack, onImport, saving, saveErr
                 <dl className="grid grid-cols-2 gap-x-4 gap-y-2.5 text-sm">
                   <div className="min-w-0">
                     <dt className="text-xs text-muted-foreground">KingsChat</dt>
-                    <dd className="font-medium break-all">{row.data?.kingschat_username ?? (row.cells[2] || '—')}</dd>
+                    <dd className="font-medium break-all">{row.data?.kingschat_username ?? (row.cells[4] || '—')}</dd>
                   </div>
                   <div className="min-w-0">
                     <dt className="text-xs text-muted-foreground">Age range</dt>
-                    <dd className="font-medium">{row.data?.age_range ?? (row.cells[5] || '—')}</dd>
+                    <dd className="font-medium">{row.data?.age_range ?? (row.cells[6] || '—')}</dd>
                   </div>
                   <div className="col-span-2 min-w-0">
                     <dt className="text-xs text-muted-foreground">Designation</dt>
                     <dd className="font-medium break-words">{row.data ? `${row.data.title}, ${row.data.designation}` : row.cells[3] || '—'}</dd>
                   </div>
                   <div className="min-w-0">
-                    <dt className="text-xs text-muted-foreground">Zone reports paid</dt>
-                    <dd className="font-medium">{row.data ? (row.data.payment_status === 'paid' ? 'Yes' : 'No') : row.cells[6] || '—'}</dd>
+                    <dt className="text-xs text-muted-foreground">Phone number</dt>
+                    <dd className="font-medium">{row.data?.phone ?? (row.cells[5] || '—')}</dd>
                   </div>
                 </dl>
 
@@ -184,7 +184,7 @@ export function ReviewStep({ fileName, parsed, onBack, onImport, saving, saveErr
               <caption className="sr-only">Preview of the uploaded file</caption>
               <thead className="sticky top-0 z-10 bg-secondary text-xs text-muted-foreground">
                 <tr>
-                  {['Row', 'Name', 'KingsChat', 'Designation', 'Age range', 'Zone reports paid', 'Check'].map((heading) => (
+                  {['Row', 'Name', 'KingsChat', 'Designation', 'Age range', 'Phone number', 'Check'].map((heading) => (
                     <th key={heading} scope="col" className="px-4 py-2.5 font-semibold whitespace-nowrap">
                       {heading}
                     </th>
@@ -203,10 +203,10 @@ export function ReviewStep({ fileName, parsed, onBack, onImport, saving, saveErr
                   <tr key={row.rowNumber} className="align-top transition-colors hover:bg-muted/30">
                     <td className="px-4 py-3 text-muted-foreground tabular-nums">{row.rowNumber}</td>
                     <td className="px-4 py-3 font-semibold">{rowName(row)}</td>
-                    <td className="px-4 py-3 text-muted-foreground">{row.data?.kingschat_username ?? row.cells[2]}</td>
+                    <td className="px-4 py-3 text-muted-foreground">{row.data?.kingschat_username ?? row.cells[4]}</td>
                     <td className="px-4 py-3">{row.data ? `${row.data.title}, ${row.data.designation}` : row.cells[3]}</td>
-                    <td className="px-4 py-3 whitespace-nowrap">{row.data?.age_range ?? row.cells[5]}</td>
-                    <td className="px-4 py-3">{row.data ? (row.data.payment_status === 'paid' ? 'Yes' : 'No') : row.cells[6]}</td>
+                    <td className="px-4 py-3 whitespace-nowrap">{row.data?.age_range ?? row.cells[6]}</td>
+                    <td className="px-4 py-3">{row.data?.phone ?? row.cells[5]}</td>
                     <td className="px-4 py-3">
                       <RowCheck row={row} included={included.has(row.rowNumber)} onToggle={(checked) => toggle(row.rowNumber, checked)} />
                     </td>
@@ -430,11 +430,11 @@ export function ReviewStep({ fileName, parsed, onBack, onImport, saving, saveErr
 //                 <dl className="grid grid-cols-2 gap-x-4 gap-y-2.5 text-sm">
 //                   <div className="min-w-0">
 //                     <dt className="text-xs text-muted-foreground">KingsChat</dt>
-//                     <dd className="font-medium break-all">{row.data?.kingschat_username ?? (row.cells[2] || '—')}</dd>
+//                     <dd className="font-medium break-all">{row.data?.kingschat_username ?? (row.cells[4] || '—')}</dd>
 //                   </div>
 //                   <div className="min-w-0">
 //                     <dt className="text-xs text-muted-foreground">Age range</dt>
-//                     <dd className="font-medium">{row.data?.age_range ?? (row.cells[5] || '—')}</dd>
+//                     <dd className="font-medium">{row.data?.age_range ?? (row.cells[6] || '—')}</dd>
 //                   </div>
 //                   <div className="col-span-2 min-w-0">
 //                     <dt className="text-xs text-muted-foreground">Designation</dt>
@@ -475,10 +475,10 @@ export function ReviewStep({ fileName, parsed, onBack, onImport, saving, saveErr
 //                   <tr key={row.rowNumber} className="align-top transition-colors hover:bg-muted/30">
 //                     <td className="px-4 py-3 text-muted-foreground tabular-nums">{row.rowNumber}</td>
 //                     <td className="px-4 py-3 font-semibold">{rowName(row)}</td>
-//                     <td className="px-4 py-3 text-muted-foreground">{row.data?.kingschat_username ?? row.cells[2]}</td>
+//                     <td className="px-4 py-3 text-muted-foreground">{row.data?.kingschat_username ?? row.cells[4]}</td>
 //                     <td className="px-4 py-3">{row.data ? `${row.data.title}, ${row.data.designation}` : row.cells[3]}</td>
-//                     <td className="px-4 py-3 whitespace-nowrap">{row.data?.age_range ?? row.cells[5]}</td>
-//                     <td className="px-4 py-3">{row.data ? (row.data.payment_status === 'paid' ? 'Yes' : 'No') : row.cells[6]}</td>
+//                     <td className="px-4 py-3 whitespace-nowrap">{row.data?.age_range ?? row.cells[6]}</td>
+//                     <td className="px-4 py-3">{row.data?.phone ?? row.cells[5]}</td>
 //                     <td className="px-4 py-3">{status(row)}</td>
 //                   </tr>
 //                 ))}
@@ -702,11 +702,11 @@ export function ReviewStep({ fileName, parsed, onBack, onImport, saving, saveErr
 //                 <dl className="grid grid-cols-2 gap-x-4 gap-y-2.5 text-sm">
 //                   <div className="min-w-0">
 //                     <dt className="text-xs text-muted-foreground">KingsChat</dt>
-//                     <dd className="font-medium break-all">{row.data?.kingschat_username ?? (row.cells[2] || '—')}</dd>
+//                     <dd className="font-medium break-all">{row.data?.kingschat_username ?? (row.cells[4] || '—')}</dd>
 //                   </div>
 //                   <div className="min-w-0">
 //                     <dt className="text-xs text-muted-foreground">Age range</dt>
-//                     <dd className="font-medium">{row.data?.age_range ?? (row.cells[5] || '—')}</dd>
+//                     <dd className="font-medium">{row.data?.age_range ?? (row.cells[6] || '—')}</dd>
 //                   </div>
 //                   <div className="col-span-2 min-w-0">
 //                     <dt className="text-xs text-muted-foreground">Designation</dt>
@@ -747,10 +747,10 @@ export function ReviewStep({ fileName, parsed, onBack, onImport, saving, saveErr
 //                   <tr key={row.rowNumber} className="align-top transition-colors hover:bg-muted/30">
 //                     <td className="px-4 py-3 text-muted-foreground tabular-nums">{row.rowNumber}</td>
 //                     <td className="px-4 py-3 font-semibold">{rowName(row)}</td>
-//                     <td className="px-4 py-3 text-muted-foreground">{row.data?.kingschat_username ?? row.cells[2]}</td>
+//                     <td className="px-4 py-3 text-muted-foreground">{row.data?.kingschat_username ?? row.cells[4]}</td>
 //                     <td className="px-4 py-3">{row.data ? `${row.data.title}, ${row.data.designation}` : row.cells[3]}</td>
-//                     <td className="px-4 py-3 whitespace-nowrap">{row.data?.age_range ?? row.cells[5]}</td>
-//                     <td className="px-4 py-3">{row.data ? (row.data.payment_status === 'paid' ? 'Yes' : 'No') : row.cells[6]}</td>
+//                     <td className="px-4 py-3 whitespace-nowrap">{row.data?.age_range ?? row.cells[6]}</td>
+//                     <td className="px-4 py-3">{row.data?.phone ?? row.cells[5]}</td>
 //                     <td className="px-4 py-3">{status(row)}</td>
 //                   </tr>
 //                 ))}
