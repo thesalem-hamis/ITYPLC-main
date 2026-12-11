@@ -49,6 +49,14 @@ export function UploadStep({ onFile, reading, error }: UploadStepProps) {
           <TemplatePreview />
         </div>
         <div className="mt-5 flex flex-wrap gap-2">
+          <a
+            href="/ITYPLC%202027%20Delegate%20Upload%20Template.xlsx"
+            download="ITYPLC 2027 Delegate Upload Template.xlsx"
+            className={cn(glassButton, 'max-sm:w-full max-sm:justify-center')}
+          >
+            <FileSpreadsheet aria-hidden className="size-4" />
+            Download template
+          </a>
           <button
             type="button"
             className={cn(glassButton, 'max-sm:w-full max-sm:justify-center')}
@@ -57,16 +65,8 @@ export function UploadStep({ onFile, reading, error }: UploadStepProps) {
             <Download aria-hidden className="size-4" />
             Download template (CSV)
           </button>
-          <a
-            href="/templates/delegate-bulk-upload-template.xlsx"
-            download
-            className={cn(glassButton, 'max-sm:w-full max-sm:justify-center')}
-          >
-            <FileSpreadsheet aria-hidden className="size-4" />
-            Download Excel template
-          </a>
         </div>
-        <p className="mt-2 text-xs text-muted-foreground">The Excel template has dropdowns for Title, Designation and Age Range. Fill it in, then Save As CSV and upload that file.</p>
+        <p className="mt-2 text-xs text-muted-foreground">Fill in the Excel template (it has dropdowns for Title, Designation and Age Range), then Save As CSV and upload that file.</p>
       </section>
 
       <section className={cn(card, 'min-w-0 p-4 sm:p-6')}>
