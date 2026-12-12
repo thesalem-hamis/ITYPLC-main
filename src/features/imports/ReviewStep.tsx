@@ -251,7 +251,7 @@ export function ReviewStep({ fileName, parsed, onBack, onImport, saving, saveErr
           ) : (
             <>
               <PartyPopper aria-hidden className="size-4" />
-              Import {toImport.length} delegate{toImport.length === 1 ? '' : 's'}
+              Upload {toImport.length} delegate{toImport.length === 1 ? '' : 's'}
             </>
           )}
         </button>
