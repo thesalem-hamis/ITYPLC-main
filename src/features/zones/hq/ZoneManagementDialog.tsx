@@ -502,6 +502,7 @@ function ZoneDetail({ zone, analytics }: { zone: ZoneRow; analytics?: ZoneAnalyt
     queryKey: ['zone-staff', zone.id],
     queryFn: () => fetchZoneStaff(zone.id),
   })
+  const activeStaffCount = (staff.data ?? []).filter((member) => member.is_active).length
   const delegateProgress = useQuery({
     queryKey: ['admin-dashboard', 'delegate-targets', zone.id],
     queryFn: () => fetchZoneDelegateProgress(zone.id),
@@ -681,7 +682,16 @@ function ZoneDetail({ zone, analytics }: { zone: ZoneRow; analytics?: ZoneAnalyt
                         type="button"
                         className={glassButton + ' h-9 px-3'}
                         disabled={toggle.isPending}
-                        onClick={() => toggle.mutate({ userId: member.user_id, isActive: !member.is_active })}
+                        onClick={() => {
+                          if (
+                            member.is_active &&
+                            activeStaffCount <= 1 &&
+                            !window.confirm('This is the last active staff member for this zone. Deactivate anyway? The zone will have no active staff login until someone is reactivated or invited.')
+                          ) {
+                            return
+                          }
+                          toggle.mutate({ userId: member.user_id, isActive: !member.is_active })
+                        }}
                       >
                         {member.is_active ? 'Deactivate' : 'Reactivate'}
                       </button>

@@ -35,7 +35,20 @@ export function useRegistrationRealtime() {
     const zonesChannel = supabase
       .channel('zone-dashboard-updates')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'zones' }, () => {
-        void queryClient.invalidateQueries({ queryKey: ['zones'] })
+        void Promise.all([
+          queryClient.invalidateQueries({ queryKey: ['zones'] }),
+          queryClient.invalidateQueries({ queryKey: ['zone-staff'] }),
+        ])
+      })
+      .subscribe()
+
+    const profilesChannel = supabase
+      .channel('staff-profile-updates')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'user_profiles' }, () => {
+        void Promise.all([
+          queryClient.invalidateQueries({ queryKey: ['zone-staff'] }),
+          queryClient.invalidateQueries({ queryKey: ['zones'] }),
+        ])
       })
       .subscribe()
 
@@ -80,6 +93,7 @@ export function useRegistrationRealtime() {
     return () => {
       void supabase.removeChannel(registrationsChannel)
       void supabase.removeChannel(zonesChannel)
+      void supabase.removeChannel(profilesChannel)
       void supabase.removeChannel(allocationsChannel)
       void supabase.removeChannel(submissionsChannel)
       void supabase.removeChannel(zonePaymentsChannel)
