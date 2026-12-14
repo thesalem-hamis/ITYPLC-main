@@ -159,7 +159,11 @@ export function ReviewStep({ fileName, parsed, onBack, onImport, saving, saveErr
                   </div>
                   <div className="min-w-0">
                     <dt className="text-xs text-muted-foreground">Age range</dt>
-                    <dd className="font-medium">{row.data?.age_range ?? (row.cells[6] || '—')}</dd>
+                    <dd className="font-medium">{row.data?.age_range ?? (row.cells[7] || '—')}</dd>
+                  </div>
+                  <div className="min-w-0">
+                    <dt className="text-xs text-muted-foreground">Email</dt>
+                    <dd className="font-medium break-all">{row.data?.email ?? (row.cells[6] || '—')}</dd>
                   </div>
                   <div className="col-span-2 min-w-0">
                     <dt className="text-xs text-muted-foreground">Designation</dt>
@@ -184,7 +188,7 @@ export function ReviewStep({ fileName, parsed, onBack, onImport, saving, saveErr
               <caption className="sr-only">Preview of the uploaded file</caption>
               <thead className="sticky top-0 z-10 bg-secondary text-xs text-muted-foreground">
                 <tr>
-                  {['Row', 'Name', 'KingsChat', 'Designation', 'Age range', 'Phone number', 'Check'].map((heading) => (
+                  {['Row', 'Name', 'KingsChat', 'Designation', 'Age range', 'Email', 'Phone number', 'Check'].map((heading) => (
                     <th key={heading} scope="col" className="px-4 py-2.5 font-semibold whitespace-nowrap">
                       {heading}
                     </th>
@@ -205,7 +209,8 @@ export function ReviewStep({ fileName, parsed, onBack, onImport, saving, saveErr
                     <td className="px-4 py-3 font-semibold">{rowName(row)}</td>
                     <td className="px-4 py-3 text-muted-foreground">{row.data?.kingschat_username ?? row.cells[4]}</td>
                     <td className="px-4 py-3">{row.data ? `${row.data.title}, ${row.data.designation}` : row.cells[3]}</td>
-                    <td className="px-4 py-3 whitespace-nowrap">{row.data?.age_range ?? row.cells[6]}</td>
+                    <td className="px-4 py-3 whitespace-nowrap">{row.data?.age_range ?? row.cells[7]}</td>
+                    <td className="px-4 py-3">{row.data?.email ?? row.cells[6]}</td>
                     <td className="px-4 py-3">{row.data?.phone ?? row.cells[5]}</td>
                     <td className="px-4 py-3">
                       <RowCheck row={row} included={included.has(row.rowNumber)} onToggle={(checked) => toggle(row.rowNumber, checked)} />

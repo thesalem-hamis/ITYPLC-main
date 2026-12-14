@@ -157,6 +157,7 @@ const initialFields: Fields = {
   Designation: '',
   'KingsChat Username': '',
   'Phone Number': '',
+  Email: '',
   'Age Range': '',
 }
 
@@ -211,6 +212,7 @@ export default function ZoneAddDelegatePage() {
         title: row.title,
         age_group: row.age_range,
         phone: row.phone,
+        email: row.email,
         zone_id: profile.zone_id,
         registration_status: 'registered',
         payment_status: 'unpaid',
@@ -287,6 +289,10 @@ export default function ZoneAddDelegatePage() {
 
             <Field label="Phone Number" className="sm:col-span-2">
               <input required type="tel" placeholder="e.g. +2348012345678" className={inputClass} value={fields['Phone Number']} onChange={set('Phone Number')} />
+            </Field>
+
+            <Field label="Email Address" className="sm:col-span-2">
+              <input required type="email" placeholder="e.g. name@church.org" className={inputClass} value={fields.Email} onChange={set('Email')} />
             </Field>
 
             <Field label="Title">

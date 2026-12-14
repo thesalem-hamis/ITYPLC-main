@@ -6,6 +6,7 @@ export async function fetchZones(): Promise<Pick<Zone, 'id' | 'name'>[]> {
   const { data, error } = await supabase
     .from('zones')
     .select('id, name')
+    .eq('is_active', true)
     .order('name')
 
   if (error) throw error

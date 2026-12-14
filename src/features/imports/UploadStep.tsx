@@ -43,7 +43,7 @@ export function UploadStep({ onFile, reading, error }: UploadStepProps) {
     <div className="grid grid-cols-[minmax(0,1fr)] gap-5 sm:gap-6">
       <section className={cn(card, 'min-w-0 p-4 sm:p-6')}>
         <SectionHeading number="01" color={BLUE} title="Get the template">
-          Use these seven columns, one row per delegate. Your zone is added for you.
+          Use these eight columns, one row per delegate. Your zone is added for you.
         </SectionHeading>
         <div className="mt-5 min-w-0">
           <TemplatePreview />

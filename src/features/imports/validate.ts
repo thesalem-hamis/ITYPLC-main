@@ -181,7 +181,7 @@ import { parseCsv } from './csv'
 // there is no zone column (the signed-in staff account decides the zone), and no payment
 // status column: imported delegates always start unpaid and only become paid when HQ
 // confirms a voucher-backed payment submission.
-export const TEMPLATE_HEADERS = ['Surname', 'Name', 'Title', 'Designation', 'KingsChat Username', 'Phone Number', 'Age Range'] as const
+export const TEMPLATE_HEADERS = ['Surname', 'Name', 'Title', 'Designation', 'KingsChat Username', 'Phone Number', 'Email', 'Age Range'] as const
 export const MAX_IMPORT_ROWS = 1000
 
 export interface ImportRow {
@@ -192,6 +192,7 @@ export interface ImportRow {
   title: string
   age_range: string
   phone: string
+  email: string
 }
 
 export interface DuplicateMatch {
@@ -278,10 +279,14 @@ function validateRow(get: (header: (typeof TEMPLATE_HEADERS)[number]) => string)
   if (!phone) errors.push('Phone Number is required')
   else if (!/^\+?[0-9][0-9\s\-()]{5,18}[0-9]$/.test(phone)) errors.push('Phone Number must be a valid phone number (digits, may start with +)')
 
-  if (errors.length > 0 || !designation || !title || !ageRange) return { errors, data: null }
+  const email = get('Email').trim().toLowerCase()
+  if (!email) errors.push('Email is required')
+  else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errors.push('Email must be a valid email address')
+
+  if (errors.length > 0 || !designation || !title || !ageRange || !email) return { errors, data: null }
   return {
     errors,
-    data: { first_name: firstName, surname, kingschat_username: kingschat, designation, title, age_range: ageRange, phone },
+    data: { first_name: firstName, surname, kingschat_username: kingschat, designation, title, age_range: ageRange, phone, email },
   }
 }
 

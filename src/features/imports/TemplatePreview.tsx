@@ -8,9 +8,9 @@ const pick = (list: readonly string[], i: number) => list[i % list.length] ?? ''
 
 // Built from the real allowed values, so the example can never drift from what the check accepts.
 const SAMPLE_ROWS: string[][] = [
-  ['Adeyemi', 'Tolu', pick(TITLES, 1), pick(DESIGNATIONS, 9), 'toluadeyemi', '+2348012345678', pick(AGE_RANGES, 0)],
-  ['Okafor', 'Chidi', pick(TITLES, 0), pick(DESIGNATIONS, 6), 'chidiokafor', '+2348098765432', pick(AGE_RANGES, 1)],
-  ['Nwosu', 'Amara', pick(TITLES, 1), pick(DESIGNATIONS, 4), 'amaranwosu', '+2347051234567', pick(AGE_RANGES, 0)],
+  ['Adeyemi', 'Tolu', pick(TITLES, 1), pick(DESIGNATIONS, 9), 'toluadeyemi', '+2348012345678', 'toluadeyemi@church.org', pick(AGE_RANGES, 0)],
+  ['Okafor', 'Chidi', pick(TITLES, 0), pick(DESIGNATIONS, 6), 'chidiokafor', '+2348098765432', 'chidiokafor@church.org', pick(AGE_RANGES, 1)],
+  ['Nwosu', 'Amara', pick(TITLES, 1), pick(DESIGNATIONS, 4), 'amaranwosu', '+2347051234567', 'amaranwosu@church.org', pick(AGE_RANGES, 0)],
 ]
 
 /** A literal picture of the template: the real headings, then three filled-in example rows. */
@@ -65,6 +65,10 @@ export function TemplatePreview() {
           <div>
             <dt className="inline font-semibold text-foreground">Phone Number: </dt>
             <dd className="inline">Digits, may start with + country code</dd>
+          </div>
+          <div>
+            <dt className="inline font-semibold text-foreground">Email: </dt>
+            <dd className="inline">Required for KingsPass delivery</dd>
           </div>
         </dl>
       </details>

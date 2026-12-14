@@ -27,6 +27,7 @@ export const FIELDS: readonly FieldInfo[] = [
     aliases: ['kingschatusername', 'kingschat', 'kingschathandle', 'kingschatid', 'kcusername', 'username'],
   },
   { header: 'Phone Number', label: 'Phone number', hint: 'Digits, may start with + country code', aliases: ['phonenumber', 'phone', 'phoneno', 'mobile', 'mobilenumber', 'telephone', 'tel', 'contactnumber'] },
+  { header: 'Email', label: 'Email address', hint: 'Required for KingsPass delivery', aliases: ['email', 'emailaddress', 'electronicmail', 'e-mail', 'mail'] },
   { header: 'Age Range', label: 'Age range', hint: `One of: ${AGE_RANGES.join(', ')}`, aliases: ['agerange', 'agegroup', 'age'] },
 ]
 
@@ -39,6 +40,7 @@ export const emptyMapping = (): Mapping => ({
   Designation: null,
   'KingsChat Username': null,
   'Phone Number': null,
+  Email: null,
   'Age Range': null,
 })
 
