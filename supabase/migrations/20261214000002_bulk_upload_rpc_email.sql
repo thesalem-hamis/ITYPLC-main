@@ -1,12 +1,18 @@
 begin;
 
 -- ---------------------------------------------------------------------------
--- Bulk upload RPC v3: import rows now carry email (captured into both
--- registrations and import_rows). Column order in the JSON payload matches
--- the frontend template: Surname, Name, Title, Designation, KingsChat
--- Username, Phone Number, Email, Age Range.
+-- Bulk upload RPC v3: adds Email column (needed for KingsPass).
+-- Duplicate KingsChat handles (within the file or already registered) are
+-- skipped gracefully instead of aborting the whole upload. Skipped rows are
+-- recorded in import_rows as 'skipped'. Uses plain 'unpaid' text.
 -- ---------------------------------------------------------------------------
 
+alter table public.import_rows
+  add column if not exists email text;
+
+-- ---------------------------------------------------------------------------
+-- 6-arg overload (HQ admin passes zone_id explicitly)
+-- ---------------------------------------------------------------------------
 create or replace function public.import_registrations(
   p_file_name       text,
   p_rows            jsonb,
@@ -56,35 +62,122 @@ begin
   if jsonb_array_length(p_rows) > 1000 then
     raise exception 'An import is limited to 1000 rows' using errcode = '22023';
   end if;
-  v_count := jsonb_array_length(p_rows);
+
+  -- Phone + email are required for every row
+  if exists (
+    select 1
+    from jsonb_array_elements(p_rows) as row_data(j)
+    where jsonb_typeof(row_data.j) is distinct from 'object'
+       or coalesce(btrim(row_data.j ->> 'phone'), '') = ''
+       or coalesce(btrim(row_data.j ->> 'email'), '') = ''
+  ) then
+    raise exception 'Every imported row must include a phone number and email address' using errcode = '22023';
+  end if;
 
   insert into public.import_batches
     (zone_id, actor_id, source, file_name, status, total_rows, valid_rows, error_rows, imported_rows, completed_at)
   values
     (v_zone, auth.uid(), 'csv_upload', left(btrim(coalesce(p_file_name, '')), 200), 'completed',
-     greatest(p_rows_in_file, v_count), v_count, greatest(p_rows_rejected, 0), v_count, now())
+     greatest(p_rows_in_file, jsonb_array_length(p_rows)), jsonb_array_length(p_rows),
+     greatest(p_rows_rejected, 0), 0, now())
   returning id into v_batch;
 
-  insert into public.registrations
-    (first_name, surname, kingschat_username, designation, title, age_group,
-     zone_id, registration_status, payment_status, registration_source)
-  select r.j ->> 'first_name', r.j ->> 'surname', r.j ->> 'kingschat_username',
-         r.j ->> 'designation', r.j ->> 'title', r.j ->> 'age_range',
-         v_zone, 'registered', 'unpaid'::public.payment_status, 'zone_bulk_upload'
-  from jsonb_array_elements(p_rows) as r(j);
+  -- Reserved handles: already-registered OR in the identity reservations table
+  -- (the BEFORE INSERT trigger checks reservations, so both must be excluded).
+  create temp table _reserved_handles (h text) on commit drop;
 
+  insert into _reserved_handles
+  select lower(kingschat_username) as h
+  from public.registrations
+  where kingschat_username is not null
+  union
+  select normalized_value
+  from private.registration_identity_reservations
+  where identity_type = 'kingschat';
+
+  -- Dedup within the batch (keep first occurrence of each handle),
+  -- then skip any handle already registered.
+  with input_rows as (
+    select r.ordinality,
+           r.j ->> 'first_name' as first_name,
+           r.j ->> 'surname' as surname,
+           r.j ->> 'kingschat_username' as kingschat_username,
+           r.j ->> 'designation' as designation,
+           r.j ->> 'title' as title,
+           r.j ->> 'age_range' as age_range,
+           r.j ->> 'phone' as phone,
+           r.j ->> 'email' as email
+    from jsonb_array_elements(p_rows) with ordinality as r(j)
+  ),
+  deduped as (
+    select distinct on (lower(coalesce(kingschat_username, ''))) *
+    from input_rows
+    order by lower(coalesce(kingschat_username, '')), ordinality
+  ),
+  new_rows as (
+    select * from deduped
+    where lower(coalesce(kingschat_username, '')) not in (select h from _reserved_handles)
+  ),
+  inserted as (
+    insert into public.registrations
+      (first_name, surname, kingschat_username, designation, title, age_group, phone, email,
+       zone_id, registration_status, payment_status, registration_source)
+    select first_name, surname, kingschat_username, designation, title, age_range, phone, email,
+           v_zone, 'registered', 'unpaid', 'zone_bulk_upload'
+    from new_rows
+    on conflict do nothing
+    returning id
+  )
+  select count(*)::integer into v_count from inserted;
+
+  -- Record every uploaded row: 'imported' for new delegates, 'skipped' for duplicates
   insert into public.import_rows
     (batch_id, row_number, first_name, surname, kingschat_username, designation, title,
-     age_group, zone_id, payment_status, registration_source, status)
-  select v_batch, r.ordinality, r.j ->> 'first_name', r.j ->> 'surname', r.j ->> 'kingschat_username',
-         r.j ->> 'designation', r.j ->> 'title', r.j ->> 'age_range', v_zone,
-         r.j ->> 'payment_status', 'zone_bulk_upload', 'imported'
-  from jsonb_array_elements(p_rows) with ordinality as r(j, ordinality);
+     age_group, phone, email, zone_id, payment_status, registration_source, status)
+  select
+    v_batch,
+    ir.ordinality,
+    ir.first_name,
+    ir.surname,
+    ir.kingschat_username,
+    ir.designation,
+    ir.title,
+    ir.age_range,
+    ir.phone,
+    ir.email,
+    v_zone,
+    'unpaid',
+    'zone_bulk_upload',
+    case
+      when lower(coalesce(ir.kingschat_username, '')) in (select h from _reserved_handles) then 'skipped'
+      when ir.ordinality <> (
+        select min(ir2.ordinality)
+        from (
+          select r.ordinality,
+                 r.j ->> 'kingschat_username' as kingschat_username
+          from jsonb_array_elements(p_rows) with ordinality as r(j)
+        ) ir2
+        where lower(coalesce(ir2.kingschat_username, '')) = lower(coalesce(ir.kingschat_username, ''))
+      ) then 'skipped'
+      else 'imported'
+    end
+  from (
+    select r.ordinality,
+           r.j ->> 'first_name' as first_name,
+           r.j ->> 'surname' as surname,
+           r.j ->> 'kingschat_username' as kingschat_username,
+           r.j ->> 'designation' as designation,
+           r.j ->> 'title' as title,
+           r.j ->> 'age_range' as age_range,
+           r.j ->> 'phone' as phone,
+           r.j ->> 'email' as email
+    from jsonb_array_elements(p_rows) with ordinality as r(j)
+  ) ir;
 
   insert into public.audit_logs (actor_id, action, entity_type, entity_id, metadata)
   values (auth.uid(), 'import.completed', 'import_batch', v_batch,
-          jsonb_build_object('rows_imported', v_count, 'rows_rejected', greatest(p_rows_rejected, 0),
-                             'rows_skipped_duplicates', greatest(p_rows_skipped, 0),
+          jsonb_build_object('rows_imported', v_count,
+                             'rows_skipped_duplicates', jsonb_array_length(p_rows) - v_count,
                              'registration_source', 'zone_bulk_upload', 'zone_id', v_zone));
 
   return query select v_batch, v_count;
@@ -94,6 +187,9 @@ $$;
 revoke all on function public.import_registrations(text, jsonb, integer, integer, integer, uuid) from public, anon;
 grant execute on function public.import_registrations(text, jsonb, integer, integer, integer, uuid) to authenticated;
 
+-- ---------------------------------------------------------------------------
+-- 5-arg overload (zone admin uses their own zone)
+-- ---------------------------------------------------------------------------
 create or replace function public.import_registrations(
   p_file_name       text,
   p_rows            jsonb,
@@ -125,35 +221,121 @@ begin
   if jsonb_array_length(p_rows) > 1000 then
     raise exception 'An import is limited to 1000 rows' using errcode = '22023';
   end if;
-  v_count := jsonb_array_length(p_rows);
+
+  -- Phone + email are required for every row
+  if exists (
+    select 1
+    from jsonb_array_elements(p_rows) as row_data(j)
+    where jsonb_typeof(row_data.j) is distinct from 'object'
+       or coalesce(btrim(row_data.j ->> 'phone'), '') = ''
+       or coalesce(btrim(row_data.j ->> 'email'), '') = ''
+  ) then
+    raise exception 'Every imported row must include a phone number and email address' using errcode = '22023';
+  end if;
 
   insert into public.import_batches
     (zone_id, actor_id, source, file_name, status, total_rows, valid_rows, error_rows, imported_rows, completed_at)
   values
     (v_zone, auth.uid(), 'csv_upload', left(btrim(coalesce(p_file_name, '')), 200), 'completed',
-     greatest(p_rows_in_file, v_count), v_count, greatest(p_rows_rejected, 0), v_count, now())
+     greatest(p_rows_in_file, jsonb_array_length(p_rows)), jsonb_array_length(p_rows),
+     greatest(p_rows_rejected, 0), 0, now())
   returning id into v_batch;
 
-  insert into public.registrations
-    (first_name, surname, kingschat_username, designation, title, age_group,
-     zone_id, registration_status, payment_status, registration_source)
-  select r.j ->> 'first_name', r.j ->> 'surname', r.j ->> 'kingschat_username',
-         r.j ->> 'designation', r.j ->> 'title', r.j ->> 'age_range',
-         v_zone, 'registered', 'unpaid'::public.payment_status, 'zone_bulk_upload'
-  from jsonb_array_elements(p_rows) as r(j);
+  -- Reserved handles: already-registered OR in the identity reservations table
+  create temp table _reserved_handles (h text) on commit drop;
 
+  insert into _reserved_handles
+  select lower(kingschat_username) as h
+  from public.registrations
+  where kingschat_username is not null
+  union
+  select normalized_value
+  from private.registration_identity_reservations
+  where identity_type = 'kingschat';
+
+  -- Dedup within the batch (keep first occurrence of each handle),
+  -- then skip any handle already registered.
+  with input_rows as (
+    select r.ordinality,
+           r.j ->> 'first_name' as first_name,
+           r.j ->> 'surname' as surname,
+           r.j ->> 'kingschat_username' as kingschat_username,
+           r.j ->> 'designation' as designation,
+           r.j ->> 'title' as title,
+           r.j ->> 'age_range' as age_range,
+           r.j ->> 'phone' as phone,
+           r.j ->> 'email' as email
+    from jsonb_array_elements(p_rows) with ordinality as r(j)
+  ),
+  deduped as (
+    select distinct on (lower(coalesce(kingschat_username, ''))) *
+    from input_rows
+    order by lower(coalesce(kingschat_username, '')), ordinality
+  ),
+  new_rows as (
+    select * from deduped
+    where lower(coalesce(kingschat_username, '')) not in (select h from _reserved_handles)
+  ),
+  inserted as (
+    insert into public.registrations
+      (first_name, surname, kingschat_username, designation, title, age_group, phone, email,
+       zone_id, registration_status, payment_status, registration_source)
+    select first_name, surname, kingschat_username, designation, title, age_range, phone, email,
+           v_zone, 'registered', 'unpaid', 'zone_bulk_upload'
+    from new_rows
+    on conflict do nothing
+    returning id
+  )
+  select count(*)::integer into v_count from inserted;
+
+  -- Record every uploaded row: 'imported' for new delegates, 'skipped' for duplicates
   insert into public.import_rows
     (batch_id, row_number, first_name, surname, kingschat_username, designation, title,
-     age_group, zone_id, payment_status, registration_source, status)
-  select v_batch, r.ordinality, r.j ->> 'first_name', r.j ->> 'surname', r.j ->> 'kingschat_username',
-         r.j ->> 'designation', r.j ->> 'title', r.j ->> 'age_range', v_zone,
-         r.j ->> 'payment_status', 'zone_bulk_upload', 'imported'
-  from jsonb_array_elements(p_rows) with ordinality as r(j, ordinality);
+     age_group, phone, email, zone_id, payment_status, registration_source, status)
+  select
+    v_batch,
+    ir.ordinality,
+    ir.first_name,
+    ir.surname,
+    ir.kingschat_username,
+    ir.designation,
+    ir.title,
+    ir.age_range,
+    ir.phone,
+    ir.email,
+    v_zone,
+    'unpaid',
+    'zone_bulk_upload',
+    case
+      when lower(coalesce(ir.kingschat_username, '')) in (select h from _reserved_handles) then 'skipped'
+      when ir.ordinality <> (
+        select min(ir2.ordinality)
+        from (
+          select r.ordinality,
+                 r.j ->> 'kingschat_username' as kingschat_username
+          from jsonb_array_elements(p_rows) with ordinality as r(j)
+        ) ir2
+        where lower(coalesce(ir2.kingschat_username, '')) = lower(coalesce(ir.kingschat_username, ''))
+      ) then 'skipped'
+      else 'imported'
+    end
+  from (
+    select r.ordinality,
+           r.j ->> 'first_name' as first_name,
+           r.j ->> 'surname' as surname,
+           r.j ->> 'kingschat_username' as kingschat_username,
+           r.j ->> 'designation' as designation,
+           r.j ->> 'title' as title,
+           r.j ->> 'age_range' as age_range,
+           r.j ->> 'phone' as phone,
+           r.j ->> 'email' as email
+    from jsonb_array_elements(p_rows) with ordinality as r(j)
+  ) ir;
 
   insert into public.audit_logs (actor_id, action, entity_type, entity_id, metadata)
   values (auth.uid(), 'import.completed', 'import_batch', v_batch,
-          jsonb_build_object('rows_imported', v_count, 'rows_rejected', greatest(p_rows_rejected, 0),
-                             'rows_skipped_duplicates', greatest(p_rows_skipped, 0),
+          jsonb_build_object('rows_imported', v_count,
+                             'rows_skipped_duplicates', jsonb_array_length(p_rows) - v_count,
                              'registration_source', 'zone_bulk_upload'));
 
   return query select v_batch, v_count;

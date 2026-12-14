@@ -21,7 +21,7 @@ interface TopZonesProps {
 
 /** The five zones with the most registrations, with their paid rate and confirmed Espees. */
 export function TopZones({ rows, confirmedByZone, loading, onViewAll }: TopZonesProps) {
-  const top = [...rows].filter((r) => r.registrations > 0).sort((a, b) => b.registrations - a.registrations).slice(0, 5)
+  const top = [...rows].filter((r) => r.registrations > 0).sort((a, b) => b.registrations - a.registrations).slice(0, 25)
 
   return (
     <section className="rounded-3xl border border-border bg-card p-5 shadow-[0_8px_32px_rgb(20_23_43/0.05)] sm:p-6" aria-labelledby="top-zones-title">
@@ -46,28 +46,30 @@ export function TopZones({ rows, confirmedByZone, loading, onViewAll }: TopZones
       ) : top.length === 0 ? (
         <p className="mt-6 text-sm text-muted-foreground">No registrations yet.</p>
       ) : (
-        <ol className="mt-4 divide-y divide-border">
-          {top.map((zone, index) => {
-            const rate = percent(zone.paid, zone.registrations)
-            const confirmed = confirmedByZone.get(zone.id)
-            return (
-              <li key={zone.id} className="flex items-center gap-3 py-3">
-                <span className={cn('grid size-7 shrink-0 place-items-center rounded-full text-xs font-bold', rankStyle[index])}>{index + 1}</span>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-semibold">{zone.name}</p>
-                  <p className="truncate text-xs text-muted-foreground">
-                    {zone.zoneIdCode}
-                    {confirmed !== undefined ? ` · ${confirmed.toLocaleString()} Espees confirmed` : ''}
-                  </p>
-                </div>
-                <span className="shrink-0 rounded-full bg-emerald-500/15 px-2 py-0.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300" title="Share of registrations that are paid">
-                  {rate}% paid
-                </span>
-                <span className="w-14 shrink-0 text-right text-sm font-bold tabular-nums">{zone.registrations.toLocaleString()}</span>
-              </li>
-            )
-          })}
-        </ol>
+        <div className="max-h-80 overflow-y-auto">
+          <ol className="mt-4 divide-y divide-border">
+            {top.map((zone, index) => {
+              const rate = percent(zone.paid, zone.registrations)
+              const confirmed = confirmedByZone.get(zone.id)
+              return (
+                <li key={zone.id} className="flex items-center gap-3 py-3">
+                  <span className={cn('grid size-7 shrink-0 place-items-center rounded-full text-xs font-bold', rankStyle[index])}>{index + 1}</span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-semibold">{zone.name}</p>
+                    <p className="truncate text-xs text-muted-foreground">
+                      {zone.zoneIdCode}
+                      {confirmed !== undefined ? ` · ${confirmed.toLocaleString()} Espees confirmed` : ''}
+                    </p>
+                  </div>
+                  <span className="shrink-0 rounded-full bg-emerald-500/15 px-2 py-0.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300" title="Share of registrations that are paid">
+                    {rate}% paid
+                  </span>
+                  <span className="w-14 shrink-0 text-right text-sm font-bold tabular-nums">{zone.registrations.toLocaleString()}</span>
+                </li>
+              )
+            })}
+          </ol>
+        </div>
       )}
     </section>
   )

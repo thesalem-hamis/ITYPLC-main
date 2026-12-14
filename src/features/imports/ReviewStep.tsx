@@ -161,10 +161,6 @@ export function ReviewStep({ fileName, parsed, onBack, onImport, saving, saveErr
                     <dt className="text-xs text-muted-foreground">Age range</dt>
                     <dd className="font-medium">{row.data?.age_range ?? (row.cells[7] || '—')}</dd>
                   </div>
-                  <div className="min-w-0">
-                    <dt className="text-xs text-muted-foreground">Email</dt>
-                    <dd className="font-medium break-all">{row.data?.email ?? (row.cells[6] || '—')}</dd>
-                  </div>
                   <div className="col-span-2 min-w-0">
                     <dt className="text-xs text-muted-foreground">Designation</dt>
                     <dd className="font-medium break-words">{row.data ? `${row.data.title}, ${row.data.designation}` : row.cells[3] || '—'}</dd>
@@ -198,7 +194,7 @@ export function ReviewStep({ fileName, parsed, onBack, onImport, saving, saveErr
               <tbody className="divide-y divide-border">
                 {shown.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className="px-4 py-10 text-center text-muted-foreground">
+                    <td colSpan={8} className="px-4 py-10 text-center text-muted-foreground">
                       Nothing needs attention.
                     </td>
                   </tr>

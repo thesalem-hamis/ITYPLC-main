@@ -84,11 +84,12 @@ interface Props {
 }
 
 export function TopZonesPanel({ zones, loading, failed }: Props) {
-  const top = [...(zones ?? [])].sort((a, b) => b.total_registered - a.total_registered).slice(0, 5)
+  const top = [...(zones ?? [])].sort((a, b) => b.total_registered - a.total_registered).slice(0, 25)
 
   return (
     // panelClass only, so the border and shadow match the Registration Trends card exactly.
     <section aria-labelledby="top-zones-heading" className={panelClass}>
+      <div className="max-h-80 overflow-y-auto">
       <h2 id="top-zones-heading" className="flex items-center gap-1.5 font-display text-base font-semibold" style={{ color: NAVY }}>
         <AwardBurst />
         Top Performing Zones
@@ -100,7 +101,7 @@ export function TopZonesPanel({ zones, loading, failed }: Props) {
 
       {top.length > 0 ? (
         <table className="mt-4 w-full text-left text-sm">
-          <caption className="sr-only">The five zones with the most registered delegates</caption>
+          <caption className="sr-only">The top 25 zones with the most registered delegates</caption>
           <thead>
             <tr>
               <th scope="col" className={cn(head, snug)}>#</th>
@@ -126,6 +127,7 @@ export function TopZonesPanel({ zones, loading, failed }: Props) {
           </tbody>
         </table>
       ) : null}
+      </div>
     </section>
   )
 }

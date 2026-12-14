@@ -66,10 +66,6 @@ export function TemplatePreview() {
             <dt className="inline font-semibold text-foreground">Phone Number: </dt>
             <dd className="inline">Digits, may start with + country code</dd>
           </div>
-          <div>
-            <dt className="inline font-semibold text-foreground">Email: </dt>
-            <dd className="inline">Required for KingsPass delivery</dd>
-          </div>
         </dl>
       </details>
     </div>
