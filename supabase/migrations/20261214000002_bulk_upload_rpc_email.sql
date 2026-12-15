@@ -10,6 +10,14 @@ begin;
 alter table public.import_rows
   add column if not exists email text;
 
+-- Allow 'skipped' status for duplicate rows that are intentionally not imported
+alter table public.import_rows
+  drop constraint if exists import_rows_status_check;
+
+alter table public.import_rows
+  add constraint import_rows_status_check
+  check (status in ('valid', 'error', 'imported', 'skipped'));
+
 -- ---------------------------------------------------------------------------
 -- 6-arg overload (HQ admin passes zone_id explicitly)
 -- ---------------------------------------------------------------------------
@@ -82,9 +90,29 @@ begin
      greatest(p_rows_rejected, 0), 0, now())
   returning id into v_batch;
 
-  -- Reserved handles: already-registered OR in the identity reservations table
+  -- Clean up stale reservations: handles/emails in the reservations table
+  -- but NOT in registrations (e.g., from deleted registrations).
+  -- Without this, re-importing a previously deleted delegate would be blocked.
+  delete from private.registration_identity_reservations
+  where identity_type = 'kingschat'
+    and normalized_value not in (
+      select lower(kingschat_username)
+      from public.registrations
+      where kingschat_username is not null
+    );
+
+  delete from private.registration_identity_reservations
+  where identity_type = 'email'
+    and normalized_value not in (
+      select lower(trim(email))
+      from public.registrations
+      where email is not null and length(trim(email)) > 0
+    );
+
+  -- Reserved handles/emails: already-registered OR in the identity reservations table
   -- (the BEFORE INSERT trigger checks reservations, so both must be excluded).
   create temp table _reserved_handles (h text) on commit drop;
+  create temp table _reserved_emails (e text) on commit drop;
 
   insert into _reserved_handles
   select lower(kingschat_username) as h
@@ -94,6 +122,15 @@ begin
   select normalized_value
   from private.registration_identity_reservations
   where identity_type = 'kingschat';
+
+  insert into _reserved_emails
+  select lower(trim(email)) as e
+  from public.registrations
+  where email is not null and length(trim(email)) > 0
+  union
+  select normalized_value
+  from private.registration_identity_reservations
+  where identity_type = 'email';
 
   -- Dedup within the batch (keep first occurrence of each handle),
   -- then skip any handle already registered.
@@ -117,6 +154,7 @@ begin
   new_rows as (
     select * from deduped
     where lower(coalesce(kingschat_username, '')) not in (select h from _reserved_handles)
+      and lower(coalesce(email, '')) not in (select e from _reserved_emails)
   ),
   inserted as (
     insert into public.registrations
@@ -150,6 +188,7 @@ begin
     'zone_bulk_upload',
     case
       when lower(coalesce(ir.kingschat_username, '')) in (select h from _reserved_handles) then 'skipped'
+      when lower(coalesce(ir.email, '')) in (select e from _reserved_emails) then 'skipped'
       when ir.ordinality <> (
         select min(ir2.ordinality)
         from (
@@ -241,8 +280,28 @@ begin
      greatest(p_rows_rejected, 0), 0, now())
   returning id into v_batch;
 
-  -- Reserved handles: already-registered OR in the identity reservations table
+  -- Clean up stale reservations: handles/emails in the reservations table
+  -- but NOT in registrations (e.g., from deleted registrations).
+  -- Without this, re-importing a previously deleted delegate would be blocked.
+  delete from private.registration_identity_reservations
+  where identity_type = 'kingschat'
+    and normalized_value not in (
+      select lower(kingschat_username)
+      from public.registrations
+      where kingschat_username is not null
+    );
+
+  delete from private.registration_identity_reservations
+  where identity_type = 'email'
+    and normalized_value not in (
+      select lower(trim(email))
+      from public.registrations
+      where email is not null and length(trim(email)) > 0
+    );
+
+  -- Reserved handles/emails: already-registered OR in the identity reservations table
   create temp table _reserved_handles (h text) on commit drop;
+  create temp table _reserved_emails (e text) on commit drop;
 
   insert into _reserved_handles
   select lower(kingschat_username) as h
@@ -252,6 +311,15 @@ begin
   select normalized_value
   from private.registration_identity_reservations
   where identity_type = 'kingschat';
+
+  insert into _reserved_emails
+  select lower(trim(email)) as e
+  from public.registrations
+  where email is not null and length(trim(email)) > 0
+  union
+  select normalized_value
+  from private.registration_identity_reservations
+  where identity_type = 'email';
 
   -- Dedup within the batch (keep first occurrence of each handle),
   -- then skip any handle already registered.
@@ -275,6 +343,7 @@ begin
   new_rows as (
     select * from deduped
     where lower(coalesce(kingschat_username, '')) not in (select h from _reserved_handles)
+      and lower(coalesce(email, '')) not in (select e from _reserved_emails)
   ),
   inserted as (
     insert into public.registrations
@@ -308,6 +377,7 @@ begin
     'zone_bulk_upload',
     case
       when lower(coalesce(ir.kingschat_username, '')) in (select h from _reserved_handles) then 'skipped'
+      when lower(coalesce(ir.email, '')) in (select e from _reserved_emails) then 'skipped'
       when ir.ordinality <> (
         select min(ir2.ordinality)
         from (
