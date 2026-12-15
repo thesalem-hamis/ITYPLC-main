@@ -168,6 +168,10 @@ begin
   )
   select count(*)::integer into v_count from inserted;
 
+  update public.import_batches
+  set imported_rows = v_count
+  where id = v_batch;
+
   -- Record every uploaded row: 'imported' for new delegates, 'skipped' for duplicates
   insert into public.import_rows
     (batch_id, row_number, first_name, surname, kingschat_username, designation, title,
@@ -356,6 +360,10 @@ begin
     returning id
   )
   select count(*)::integer into v_count from inserted;
+
+  update public.import_batches
+  set imported_rows = v_count
+  where id = v_batch;
 
   -- Record every uploaded row: 'imported' for new delegates, 'skipped' for duplicates
   insert into public.import_rows
