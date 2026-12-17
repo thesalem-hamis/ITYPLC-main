@@ -346,7 +346,7 @@ export function RegistrationForm() {
                 {...register('email')}
                 className={`${inputClassName} ${errors.email ? invalidClassName : ''}`}
                 type="email"
-                placeholder="enter your kingschat email"
+                placeholder="Enter your KingsChat email"
                 autoComplete="email"
               />
             )}
