@@ -346,7 +346,7 @@ export function RegistrationForm() {
                 {...register('email')}
                 className={`${inputClassName} ${errors.email ? invalidClassName : ''}`}
                 type="email"
-                placeholder="you@example.com"
+                placeholder="enter your kingschat email"
                 autoComplete="email"
               />
             )}
@@ -370,7 +370,7 @@ export function RegistrationForm() {
                     onChange={(value) => field.onChange(value ?? '')}
                     onBlur={field.onBlur}
                     name={field.name}
-                    placeholder="Enter your phone number"
+                    placeholder="Enter your kingschat phone number"
                     className={`registration-phone ${errors.phone ? 'has-error' : ''}`}
                     numberInputProps={{
                       className: `${inputClassName} ${errors.phone ? invalidClassName : ''}`,
