@@ -370,10 +370,11 @@ export function RegistrationForm() {
                     onChange={(value) => field.onChange(value ?? '')}
                     onBlur={field.onBlur}
                     name={field.name}
-                    placeholder="Enter your kingschat phone number"
+                    placeholder="Use your kingschat phone no"
                     className={`registration-phone ${errors.phone ? 'has-error' : ''}`}
                     numberInputProps={{
                       className: `${inputClassName} ${errors.phone ? invalidClassName : ''}`,
+                      placeholder: 'Use your kingschat phone no',
                     }}
                   />
                 )}
