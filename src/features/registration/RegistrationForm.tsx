@@ -356,7 +356,7 @@ export function RegistrationForm() {
             id="phone"
             label="Phone number"
             error={errors.phone?.message}
-            hint="Select your country code and enter your number."
+            hint="Select your country code and enter your kingschat phone number."
           >
             {() => (
               <Controller
