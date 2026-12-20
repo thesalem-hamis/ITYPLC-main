@@ -215,9 +215,9 @@ async function sendPendingEmails(
         .map((email) => ({ email, name }))
       result = await sendBrevo(
         recipients,
-        'Payment submitted for ITPLC 2027 — awaiting verification',
-        `<!doctype html><html><body style="font-family:Arial,sans-serif;color:#14172b"><h1>Payment submission received</h1><p>Dear ${escapeHtml(name)},</p><p>Your Zone has submitted payment information that includes your registration. The Super Admin is reviewing the evidence and reconciling the amount.</p><p>This is not payment confirmation. Your registration and QR ticket will be confirmed only after the Super Admin approves the payment.</p><p>ITPLC 2027 Organising Team</p></body></html>`,
-        `Dear ${name},\n\nYour Zone has submitted payment information that includes your registration. The Super Admin is reviewing the evidence and reconciling the amount.\n\nThis is not payment confirmation. Your registration and QR ticket will be confirmed only after the Super Admin approves the payment.\n\nITPLC 2027 Organising Team`,
+        'Your ITYPLC 2027 Payment Has Been Received',
+        `<!doctype html><html><body style="font-family:Arial,sans-serif;color:#14172b"><p>Dear Esteemed Delegate,</p><p>Warm Greetings!</p><p>We are pleased to confirm that your payment for <strong>ITYPLC 2027</strong> has been successfully received. Thank you for completing your registration!</p><p>Your KingsPass ticket will be sent to you shortly. In the meantime, kindly log in to your <strong>KingsPass account</strong> and ensure that your account is verified and your details are correct, to ensure a seamless ticket delivery and access experience - www.kingspass.org</p><p>Should you have any questions or experience any challenges, please reach out to your Zonal Registration/Resolution Representative or contact <strong>@ityplcreg on KingsChat</strong> for assistance.</p><p>We look forward to welcoming you to ITYPLC 2027!</p><p>Warm regards,<br/><em>ITYPLC 2027 Registration Team</em></p></body></html>`,
+        `Dear Esteemed Delegate,\n\nWarm Greetings!\n\nWe are pleased to confirm that your payment for ITYPLC 2027 has been successfully received. Thank you for completing your registration!\n\nYour KingsPass ticket will be sent to you shortly. In the meantime, kindly log in to your KingsPass account and ensure that your account is verified and your details are correct, to ensure a seamless ticket delivery and access experience - www.kingspass.org\n\nShould you have any questions or experience any challenges, please reach out to your Zonal Registration/Resolution Representative or contact @ityplcreg on KingsChat for assistance.\n\nWe look forward to welcoming you to ITYPLC 2027!\n\nWarm regards,\nITYPLC 2027 Registration Team`,
         undefined,
         ['itplc-2027', 'payment-submitted'],
       )
@@ -277,10 +277,14 @@ async function handleSubmit(admin: ReturnType<typeof getAdminClient>, actorId: s
   if (profileError) throw profileError
   if (!profile?.zone_id) throw new Error('Only an active Zone Manager can submit a payment.')
 
-  const evidencePath = checkedString(body.evidencePath, 'payment evidence path', 500)
-  const expectedPrefix = `${profile.zone_id}/`
-  if (!evidencePath.startsWith(expectedPrefix) || evidencePath.split('/').some((part) => part === '..')) {
-    throw new Error('The payment evidence does not belong to your zone.')
+  const evidencePathRaw = body.evidencePath
+  let evidencePath: string | null = null
+  if (typeof evidencePathRaw === 'string' && evidencePathRaw.trim().length > 0) {
+    evidencePath = checkedString(evidencePathRaw, 'payment evidence path', 500)
+    const expectedPrefix = `${profile.zone_id}/`
+    if (!evidencePath.startsWith(expectedPrefix) || evidencePath.split('/').some((part) => part === '..')) {
+      throw new Error('The payment evidence does not belong to your zone.')
+    }
   }
 
   let persisted = false
@@ -296,17 +300,20 @@ async function handleSubmit(admin: ReturnType<typeof getAdminClient>, actorId: s
     if (!Number.isFinite(amountReceived) || amountReceived < 0 || amountReceived > 9999999999.99) {
       throw new Error('Enter a valid payment amount.')
     }
-    const separator = evidencePath.lastIndexOf('/')
-    const folder = evidencePath.slice(0, separator)
-    const fileName = evidencePath.slice(separator + 1)
-    const { data: evidence, error: evidenceError } = await admin.storage
-      .from('payment-evidence')
-      .list(folder, { search: fileName, limit: 10 })
-    if (evidenceError) throw evidenceError
-    const file = evidence.find((item) => item.name === fileName)
-    const fileSize = Number(file?.metadata?.size)
-    if (!file || !['application/pdf', 'image/jpeg', 'image/png'].includes(String(file.metadata?.mimetype ?? '')) || !Number.isFinite(fileSize) || fileSize <= 0 || fileSize > 10 * 1024 * 1024) {
-      throw new Error('The uploaded proof is missing or is not a supported file.')
+
+    if (evidencePath) {
+      const separator = evidencePath.lastIndexOf('/')
+      const folder = evidencePath.slice(0, separator)
+      const fileName = evidencePath.slice(separator + 1)
+      const { data: evidence, error: evidenceError } = await admin.storage
+        .from('payment-evidence')
+        .list(folder, { search: fileName, limit: 10 })
+      if (evidenceError) throw evidenceError
+      const file = evidence.find((item) => item.name === fileName)
+      const fileSize = Number(file?.metadata?.size)
+      if (!file || !['application/pdf', 'image/jpeg', 'image/png'].includes(String(file.metadata?.mimetype ?? '')) || !Number.isFinite(fileSize) || fileSize <= 0 || fileSize > 10 * 1024 * 1024) {
+        throw new Error('The uploaded proof is missing or is not a supported file.')
+      }
     }
 
     if (body.submissionId !== null && body.submissionId !== undefined && (typeof body.submissionId !== 'string' || !UUID_RE.test(body.submissionId))) {
@@ -339,17 +346,29 @@ async function handleSubmit(admin: ReturnType<typeof getAdminClient>, actorId: s
       if (trackingError) console.error('[payment-workflow] Could not record pending participant notices:', trackingError.message)
       emailFailures = result.participant_count
     }
+
+    // Auto-confirm: zone submissions are verified immediately without manual HQ review.
+    let confirmFailures = 0
+    try {
+      const confirmed = await handleConfirm(admin, actorId, result.submission_id, true)
+      confirmFailures = confirmed.emailFailures
+    } catch (confirmError) {
+      console.error('[payment-workflow] Auto-confirm failed:', confirmError)
+    }
+
     return {
       ok: true,
       submissionId: result.submission_id,
       expectedAmount: result.expected_amount,
       participantCount: result.participant_count,
-      emailFailures,
+      emailFailures: emailFailures + confirmFailures,
     }
   } catch (error) {
     if (!persisted) {
-      const { error: cleanupError } = await admin.storage.from('payment-evidence').remove([evidencePath])
-      if (cleanupError) console.error('[payment-workflow] Could not remove rejected evidence:', cleanupError.message)
+      if (evidencePath) {
+        const { error: cleanupError } = await admin.storage.from('payment-evidence').remove([evidencePath])
+        if (cleanupError) console.error('[payment-workflow] Could not remove rejected evidence:', cleanupError.message)
+      }
     }
     throw error
   }

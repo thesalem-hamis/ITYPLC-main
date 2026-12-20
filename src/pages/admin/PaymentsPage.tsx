@@ -7,7 +7,7 @@ import { paths } from '@/app/router/paths'
 import { PageContainer } from '@/components/shared/PageContainer'
 import { fetchZoneAllocations, rejectZonePayment } from '@/features/allocations/api'
 import { NAVY } from '@/features/auth/authStyles'
-import { runPaymentWorkflow, fetchPaymentSubmissions } from '@/features/payments/api'
+import { fetchPaymentSubmissions, runPaymentWorkflow } from '@/features/payments/api'
 import { EmailRetryNotice } from '@/features/payments/hq/EmailRetryNotice'
 import {
   buildPending,
@@ -23,13 +23,11 @@ import { IssueEspeesCard } from '@/features/payments/hq/IssueEspeesCard'
 import { PaymentsStatStrip } from '@/features/payments/hq/PaymentsStatStrip'
 import { PendingApprovalsCard } from '@/features/payments/hq/PendingApprovalsCard'
 import { ReasonDialog } from '@/features/payments/hq/ReasonDialog'
-import { ReviewBatchDialog } from '@/features/payments/hq/ReviewBatchDialog'
-import { TopUpApproveDialog } from '@/features/payments/hq/TopUpApprovalDialog'
 import { btnMd, btnOutline } from '@/features/payments/hq/buttonStyles'
 import { useAuth } from '@/lib/auth-context'
 import { cn } from '@/lib/utils'
 
-type Dialog = { mode: 'approve' | 'decline'; item: PendingItem } | null
+type Dialog = { mode: 'decline'; item: PendingItem } | null
 
 export default function PaymentsPage() {
   const { profile } = useAuth()
@@ -59,10 +57,10 @@ export default function PaymentsPage() {
 
   return (
     <PageContainer className="grid max-w-7xl grid-cols-[minmax(0,1fr)] gap-5 py-6 sm:py-8">
-      <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+      <header>
         <div>
           <h1 className="font-display text-2xl font-bold sm:text-3xl" style={{ color: NAVY }}>Payments</h1>
-          <p className="mt-1 text-sm">Approve payment submissions and issue Espees to zones.</p>
+          <p className="mt-1 text-sm">Zone payments are auto-confirmed on submission. Issue vouchers and monitor activity.</p>
         </div>
         <Link
           to={paths.admin.kingspass}
@@ -84,24 +82,23 @@ export default function PaymentsPage() {
         <IssueEspeesCard zones={zones.data} allocations={allocations.data} onIssued={done} />
 
         <div className="grid min-w-0 gap-5">
-          <PendingApprovalsCard
-            items={pending}
-            zones={zones.data}
-            loading={submissions.isPending || zonePayments.isPending}
-            failed={submissions.isError || zonePayments.isError}
-            onApprove={(item) => { setNotice(null); setPageError(null); setDialog({ mode: 'approve', item }) }}
-            onDecline={(item) => { setNotice(null); setPageError(null); setDialog({ mode: 'decline', item }) }}
-          />
+          {pending && pending.length > 0 ? (
+            <PendingApprovalsCard
+              items={pending}
+              zones={zones.data}
+              loading={submissions.isPending || zonePayments.isPending}
+              failed={submissions.isError || zonePayments.isError}
+              onApprove={() => {}}
+              onDecline={(item) => { setNotice(null); setPageError(null); setDialog({ mode: 'decline', item }) }}
+            />
+          ) : (
+            <div className="rounded-2xl border border-border bg-muted/50 p-6 text-center">
+              <p className="text-sm text-muted-foreground">No payments awaiting review. Zone submissions are confirmed automatically.</p>
+            </div>
+          )}
           <IssuedVouchersCard vouchers={vouchers.data} zones={zones.data} allocations={allocations.data} loading={vouchers.isPending} failed={vouchers.isError} />
         </div>
       </div>
-
-      {dialog?.mode === 'approve' && dialog.item.kind === 'batch' ? (
-        <ReviewBatchDialog item={dialog.item} zoneName={zoneName(dialog.item.zoneId)} onClose={() => setDialog(null)} onDone={done} />
-      ) : null}
-      {dialog?.mode === 'approve' && dialog.item.kind === 'topup' ? (
-        <TopUpApproveDialog item={dialog.item} zoneName={zoneName(dialog.item.zoneId)} onClose={() => setDialog(null)} onDone={done} />
-      ) : null}
 
       {dialog?.mode === 'decline' && dialog.item.kind === 'batch' ? (
         <ReasonDialog
