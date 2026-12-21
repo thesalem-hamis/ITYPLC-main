@@ -97,6 +97,7 @@ export function refreshPaymentData(queryClient: QueryClient): Promise<unknown> {
     ['participants'],
     ['voucher-ledger'],
     ['zone-registration-capacity'],
+    ['kingspass-delegates'],
     COUNTS_QUERY_KEY,
   ]
   return Promise.all(keys.map((queryKey) => queryClient.invalidateQueries({ queryKey })))

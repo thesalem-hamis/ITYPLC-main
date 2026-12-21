@@ -1,6 +1,6 @@
 import { CheckCircle2, FileText, LoaderCircle, RefreshCw, Send, UploadCloud, X } from 'lucide-react'
+import { useEffect, useMemo, useState, type FormEvent, type DragEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useMemo, useState, type FormEvent, type DragEvent } from 'react'
 
 import { PageContainer } from '@/components/shared/PageContainer'
 import { fetchZoneAllocations } from '@/features/allocations/api'
@@ -14,13 +14,12 @@ import {
 } from '@/features/payments/api'
 import { EligibleParticipantsTable } from '@/features/payments/EligibleParticipantsTable'
 import { feeForDesignation } from '@/features/payments/fees'
-import { PaymentStepper } from '@/features/payments/PaymentStepper'
 import { SubmissionHistory } from '@/features/payments/SubmissionHistory'
 import { checkBatchAgainstVoucher } from '@/features/payments/voucher'
+import { supabase } from '@/lib/supabase'
 import { useAuth } from '@/lib/auth-context'
 
 const focusRing = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
-const fieldClass = 'h-11 w-full rounded-xl border border-border bg-background px-3 text-sm outline-none focus:border-primary focus:ring-4 focus:ring-primary/10'
 const ACCEPTED = ['application/pdf', 'image/jpeg', 'image/png']
 
 export default function ZonePaymentsPage() {
@@ -31,9 +30,7 @@ export default function ZonePaymentsPage() {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
   const [editingSubmission, setEditingSubmission] = useState<string | null>(null)
   const [revisingCount, setRevisingCount] = useState(0)
-  const [amount, setAmount] = useState('')
-  const [reference, setReference] = useState('')
-  const [evidence, setEvidence] = useState<File | null>(null)
+  const [evidenceFiles, setEvidenceFiles] = useState<File[]>([])
   const [dragging, setDragging] = useState(false)
   const [justSubmitted, setJustSubmitted] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
@@ -57,6 +54,27 @@ export default function ZonePaymentsPage() {
   const approvedSpaces = zoneAllocation?.approved_spaces ?? 0
   const remainingSpaces = zoneAllocation?.remaining_spaces ?? 0
   const selectionCap = voucherSpacesKnown ? remainingSpaces + revisingCount : null
+
+  // Real-time: when HQ confirms (or corrects) a submission for this zone, refresh the participant list and submission history.
+  useEffect(() => {
+    if (!zoneId) return
+    const channel = supabase.channel('zone-payment-submissions-realtime')
+    channel
+      .on(
+        'postgres_changes',
+        { event: 'UPDATE', schema: 'public', table: 'payment_submissions', filter: `zone_id=eq.${zoneId}` },
+        () => {
+          void participants.refetch()
+          void submissions.refetch()
+          void allocations.refetch()
+        },
+      )
+      .subscribe()
+
+    return () => {
+      supabase.removeChannel(channel)
+    }
+  }, [zoneId, participants, submissions, allocations])
 
   const voucherBlockedReason = allocations.isError
     ? 'Your issued voucher balance could not be loaded. Refresh the page or try again before submitting.'
@@ -111,7 +129,6 @@ export default function ZonePaymentsPage() {
 
   const hasSelection = selectedIds.size > 0
   const readyToSubmit = hasSelection && !missingFee && !missingEmail && !voucherBlockedReason
-  const step = justSubmitted ? 4 : readyToSubmit ? 3 : hasSelection ? 2 : 1
 
   const saveEmail = useMutation({
     mutationFn: ({ id, email }: { id: string; email: string }) => updateParticipantEmail(id, email),
@@ -126,20 +143,20 @@ export default function ZonePaymentsPage() {
       if (missingFee) throw new Error('A selected participant has no approved registration fee.')
       if (voucherBlockedReason) throw new Error(voucherBlockedReason)
 
-      // Amount defaults to the auto-calculated total; manually entered amount overrides it.
-      const amountReceived = amount.trim() ? Number(amount) : expectedAmount
-      if (!Number.isFinite(amountReceived) || amountReceived < 0) throw new Error('Enter a valid payment amount.')
+      // Amount is auto-calculated from selected delegates' fees; no manual entry.
+      const amountReceived = expectedAmount
 
       let evidencePath: string | null = null
-      if (evidence) {
+      if (evidenceFiles.length > 0) {
         const { uploadPaymentEvidence } = await import('@/features/payments/api')
-        evidencePath = await uploadPaymentEvidence(zoneId, evidence)
+        const paths = await Promise.all(evidenceFiles.map((file) => uploadPaymentEvidence(zoneId, file)))
+        evidencePath = JSON.stringify(paths)
       }
 
       return runPaymentWorkflow('submit', {
         registrationIds: [...selectedIds],
         amountReceived,
-        reference: reference.trim() || null,
+        reference: null,
         evidencePath,
         submissionId: editingSubmission,
       })
@@ -148,22 +165,21 @@ export default function ZonePaymentsPage() {
       setSelectedIds(new Set())
       setEditingSubmission(null)
       setRevisingCount(0)
-      setAmount('')
-      setReference('')
-      setEvidence(null)
+      setEvidenceFiles([])
       setDragging(false)
       setFormError(null)
       setJustSubmitted(true)
       setNotice(
         result.emailFailures
-          ? `Payment submitted. ${result.emailFailures} participant notification(s) could not be sent and need a retry.`
-          : 'Payment submitted successfully and confirmed automatically.',
+          ? `Payment confirmed. ${result.emailFailures} participant confirmation email(s) need to be retried.`
+          : 'Payment confirmed. Your delegates are now marked Paid.',
       )
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['zone-payment-participants'] }),
         queryClient.invalidateQueries({ queryKey: ['zone-payment-submissions'] }),
         queryClient.invalidateQueries({ queryKey: ['participants'] }),
         queryClient.invalidateQueries({ queryKey: ['zone-allocations'] }),
+        queryClient.invalidateQueries({ queryKey: ['kingspass-delegates'] }),
       ])
     },
     onError: (error) => setFormError(error instanceof Error ? error.message : 'The payment could not be submitted.'),
@@ -176,8 +192,6 @@ export default function ZonePaymentsPage() {
       setEditingSubmission(submission.id)
       setRevisingCount(rows.length)
       setSelectedIds(new Set(rows.map((row) => row.id)))
-      setAmount(String(submission.amount_received))
-      setReference(submission.reference ?? '')
       setNotice(null)
       setJustSubmitted(false)
       window.scrollTo({ top: 0, behavior: 'smooth' })
@@ -190,9 +204,7 @@ export default function ZonePaymentsPage() {
     setEditingSubmission(null)
     setRevisingCount(0)
     setSelectedIds(new Set())
-    setAmount('')
-    setReference('')
-    setEvidence(null)
+    setEvidenceFiles([])
     setDragging(false)
     setNotice(null)
   }
@@ -204,24 +216,28 @@ export default function ZonePaymentsPage() {
     submit.mutate()
   }
 
-  function acceptFile(file: File | undefined) {
-    if (!file) return
-    if (!ACCEPTED.includes(file.type)) {
-      setFormError('Upload a PDF, JPEG, or PNG payment proof.')
-      return
+  function acceptFiles(files: FileList | null) {
+    if (!files || files.length === 0) return
+    const valid: File[] = []
+    for (const file of Array.from(files)) {
+      if (!ACCEPTED.includes(file.type)) {
+        setFormError(`"${file.name}" is not a supported file type. Use PDF, JPEG, or PNG.`)
+        return
+      }
+      if (file.size === 0 || file.size > 10 * 1024 * 1024) {
+        setFormError(`"${file.name}" must be 10 MB or smaller.`)
+        return
+      }
+      valid.push(file)
     }
-    if (file.size === 0 || file.size > 10 * 1024 * 1024) {
-      setFormError('Payment proof must be 10 MB or smaller.')
-      return
-    }
-    setEvidence(file)
+    setEvidenceFiles([...evidenceFiles, ...valid])
     setFormError(null)
   }
 
   function onDrop(event: DragEvent<HTMLDivElement>) {
     event.preventDefault()
     setDragging(false)
-    acceptFile(event.dataTransfer.files[0])
+    acceptFiles(event.dataTransfer.files)
   }
 
   function refreshAll() {
@@ -253,9 +269,9 @@ export default function ZonePaymentsPage() {
             <div className="absolute -inset-px size-full rounded-full border-2 border-emerald-300 animate-ping" />
           </div>
           <div>
-            <h3 className="font-semibold text-emerald-900">Payment Submitted Successfully</h3>
+            <h3 className="font-semibold text-emerald-900">Payment Confirmed</h3>
             <p className="text-sm text-emerald-700">
-              Your delegates are now queued for automatic confirmation. You will receive an email once verified.
+              Your delegates are now marked Paid. They will appear on the Zone Delegate Page and Admin Kings Pass immediately.
             </p>
           </div>
         </div>
@@ -279,7 +295,6 @@ export default function ZonePaymentsPage() {
           HQ has not issued any voucher to your zone yet. You can prepare your delegate list, but payments can only be submitted after HQ issues Espees voucher to your zone.
         </p>
       ) : null}
-      <PaymentStepper current={step} />
 
       <form onSubmit={handleSubmit} className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
         <EligibleParticipantsTable
@@ -312,32 +327,8 @@ export default function ZonePaymentsPage() {
               ) : null}
             </div>
 
-            <div className="mt-4 border-t border-border pt-4 grid gap-3 sm:grid-cols-2">
-              <div className="grid gap-1.5">
-                <label className="text-xs font-medium text-muted-foreground">Amount Received (Espees)</label>
-                <input
-                  type="number"
-                  inputMode="decimal"
-                  min="0"
-                  step="0.01"
-                  className={fieldClass}
-                  placeholder="Enter amount received"
-                  value={amount}
-                  onChange={(event) => setAmount(event.target.value)}
-                />
-                <p className="text-[11px] text-muted-foreground">Optional — defaults to the expected total above.</p>
-              </div>
-              <div className="grid gap-1.5">
-                <label className="text-xs font-medium text-muted-foreground">Payment Reference (Optional)</label>
-                <input
-                  maxLength={200}
-                  className={fieldClass}
-                  placeholder="e.g. TRX123456789"
-                  value={reference}
-                  onChange={(event) => setReference(event.target.value)}
-                />
-              </div>
-              <div className="grid gap-1.5 sm:col-span-2">
+            <div className="mt-4 border-t border-border pt-4 grid gap-3 sm:grid-cols-1">
+              <div className="grid gap-1.5 sm:col-span-1">
                 <span className="text-xs font-medium text-muted-foreground">Proof of Payment</span>
                 <div
                   onDragOver={(event) => { event.preventDefault(); setDragging(true) }}
@@ -345,29 +336,42 @@ export default function ZonePaymentsPage() {
                   onDrop={onDrop}
                   className={`relative grid place-items-center gap-1 rounded-2xl border-2 border-dashed px-4 py-6 text-center transition-colors focus-within:border-primary ${dragging ? 'border-emerald-500 bg-emerald-50' : 'border-border bg-muted/20'}`}
                 >
-                  {evidence ? (
-                    <div className="flex items-center gap-3 text-sm">
-                      <FileText aria-hidden className="size-5 text-emerald-600" />
-                      <span className="max-w-56 truncate font-medium">{evidence.name}</span>
-                      <span className="text-xs text-muted-foreground">{(evidence.size / 1024 / 1024).toFixed(2)} MB</span>
-                      <button type="button" aria-label="Remove file" onClick={() => { setEvidence(null); setDragging(false) }} className={`relative z-10 grid size-6 place-items-center rounded-full hover:bg-emerald-50 text-emerald-600 ${focusRing}`}><X aria-hidden className="size-3.5" /></button>
+                  {evidenceFiles.length > 0 ? (
+                    <div className="flex flex-col items-center gap-2 text-sm">
+                      <div className="flex items-center gap-3 w-full max-w-xs">
+                        <FileText aria-hidden className="size-5 text-emerald-600" />
+                        <span className="max-w-40 truncate font-medium">{evidenceFiles.length} file(s) selected</span>
+                        <span className="text-xs text-muted-foreground">
+                          {evidenceFiles.reduce((sum, f) => sum + f.size, 0).toFixed(2)} MB total
+                        </span>
+                        <button type="button" aria-label="Remove all files" onClick={() => { setEvidenceFiles([]); setDragging(false) }} className={`relative z-10 grid size-6 place-items-center rounded-full hover:bg-emerald-50 text-emerald-600 ${focusRing}`}><X aria-hidden className="size-3.5" /></button>
+                      </div>
+                      <ul className="w-full max-w-xs text-xs text-muted-foreground divide-y divide-border mt-2">
+                        {evidenceFiles.map((file, i) => (
+                          <li key={i} className="flex justify-between py-1">
+                            <span className="truncate">{file.name}</span>
+                            <span className="font-mono tabular-nums">{((file.size / 1024 / 1024).toFixed(2))} MB</span>
+                          </li>
+                        ))}
+                      </ul>
                     </div>
                   ) : (
                     <>
                       <UploadCloud aria-hidden className="size-8 text-muted-foreground" />
-                      <p className="text-sm font-medium text-muted-foreground">Drag and drop your file here</p>
+                      <p className="text-sm font-medium text-muted-foreground">Drag and drop your files here</p>
                       <p className="text-xs text-muted-foreground">or <span className="font-semibold text-primary">click to browse</span></p>
-                      <p className="text-[11px] text-muted-foreground">PDF, JPEG or PNG · Max 10 MB</p>
+                      <p className="text-[11px] text-muted-foreground">PDF, JPEG or PNG · Max 10 MB each · Optional</p>
                       <input
                         type="file"
+                        multiple
                         aria-label="Upload proof of payment"
                         accept="application/pdf,image/jpeg,image/png"
                         className="absolute inset-0 cursor-pointer opacity-0"
-                        onChange={(event) => { acceptFile(event.target.files?.[0]) }}
+                        onChange={(event) => { acceptFiles(event.target.files) }}
                       />
                     </>
                   )}
-                  <p className="text-[11px] text-muted-foreground">Optional — submit without a receipt if preferred.</p>
+                  <p className="text-[11px] text-muted-foreground mt-2">Optional — submit without a receipt if preferred.</p>
                 </div>
               </div>
             </div>
@@ -380,7 +384,7 @@ export default function ZonePaymentsPage() {
             <button
               type="submit"
               disabled={submit.isPending || saveEmail.isPending || !readyToSubmit}
-              className={`inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-br from-emerald-600 to-teal-700 px-6 py-4 text-base font-semibold text-white shadow-xl shadow-emerald-500/30 transition-all hover:from-emerald-500 hover:to-teal-600 hover:shadow-emerald-500/50 hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500 disabled:opacity-50 disabled:cursor-not-allowed active:scale-[0.98]`}
+              className={`inline-flex w-full items-center justify-center gap-3 rounded-2xl bg-primary px-6 py-3 text-base font-semibold text-primary-foreground shadow-md transition-all hover:bg-primary/90 hover:-translate-y-0.5 disabled:opacity-50 disabled:cursor-not-allowed ${focusRing}`}
             >
               {submit.isPending ? (
                 <span className="flex items-center gap-2 animate-pulse">

@@ -1,6 +1,6 @@
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Download, LayoutGrid, List, Plus, RefreshCw, Search, SlidersHorizontal, Upload, X } from 'lucide-react'
-import { useState, useSyncExternalStore } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import { Link } from 'react-router-dom'
 
 import { paths } from '@/app/router/paths'
@@ -13,6 +13,8 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { COUNTS_QUERY_KEY } from '@/features/dashboard/api'
 import { fetchParticipants, type ParticipantFilters, type ParticipantRow } from '@/features/participants/api'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
+import { supabase } from '@/lib/supabase'
+import { useAuth } from '@/lib/auth-context'
 import { cn } from '@/lib/utils'
 import { DESIGNATIONS } from '@/types/domain'
 import { DelegateDetails } from './DelegateDetails'
@@ -68,6 +70,8 @@ function useIsWide() {
 
 export function ZoneDelegates() {
   const queryClient = useQueryClient()
+  const { profile } = useAuth()
+  const zoneId = profile?.zone_id ?? null
   const wide = useIsWide()
   const [search, setSearch] = useState('')
   const [filters, setFilters] = useState<Filters>(noFilters)
@@ -84,6 +88,26 @@ export function ZoneDelegates() {
 
   const query: ParticipantFilters = { ...filters, search: debouncedSearch, zone: 'all', sort, page, pageSize }
   const list = useQuery({ queryKey: ['participants', query], queryFn: () => fetchParticipants(query), placeholderData: keepPreviousData })
+
+  // Real-time: when a payment is confirmed (payment_status changes to 'paid'), refresh the delegate list so delegates immediately show as Paid.
+  useEffect(() => {
+    if (!zoneId) return
+    const channel = supabase.channel('zone-delegates-payment-realtime')
+    channel
+      .on(
+        'postgres_changes',
+        { event: 'UPDATE', schema: 'public', table: 'registrations', filter: `zone_id=eq.${zoneId}` },
+        () => {
+          void queryClient.invalidateQueries({ queryKey: ['participants'] })
+          void queryClient.invalidateQueries({ queryKey: COUNTS_QUERY_KEY })
+        },
+      )
+      .subscribe()
+
+    return () => {
+      supabase.removeChannel(channel)
+    }
+  }, [zoneId, queryClient])
 
   const rows = list.data?.rows ?? []
   const total = list.data?.total ?? 0

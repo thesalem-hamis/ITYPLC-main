@@ -72,7 +72,8 @@ export default function KingsPassPage() {
 
   const allRowsSelected = rows.length > 0 && rows.every((row) => selectedIds.has(row.id))
 
-  // Real-time subscription: refresh when KingsPass status changes
+  // Real-time subscription: refresh when KingsPass status or payment status changes
+  // (a newly confirmed payment makes a delegate Kings Pass eligible).
   useEffect(() => {
     const channel = supabase
       .channel('kingspass-realtime')
@@ -83,6 +84,18 @@ export default function KingsPassPage() {
           schema: 'public',
           table: 'registrations',
           filter: 'kingspass_status',
+        },
+        () => {
+          void queryClient.invalidateQueries({ queryKey: ['kingspass-delegates'] })
+        },
+      )
+      .on(
+        'postgres_changes',
+        {
+          event: 'UPDATE',
+          schema: 'public',
+          table: 'registrations',
+          filter: 'payment_status',
         },
         () => {
           void queryClient.invalidateQueries({ queryKey: ['kingspass-delegates'] })

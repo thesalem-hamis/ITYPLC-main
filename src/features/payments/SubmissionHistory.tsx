@@ -14,7 +14,7 @@ const COLLAPSED_ROWS = 5
 function statusOf(submission: PaymentSubmission) {
   if (submission.status === 'confirmed') return { label: 'Approved', chip: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300', dot: 'bg-emerald-500' }
   if (submission.correction_requested_at) return { label: 'Correction Requested', chip: 'bg-amber-500/10 text-amber-800 dark:text-amber-300', dot: 'bg-amber-500' }
-  return { label: 'Pending Review', chip: 'bg-primary/10 text-primary', dot: 'bg-primary' }
+  return { label: 'Approved', chip: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300', dot: 'bg-emerald-500' }
 }
 
 const formatDate = (iso: string) =>

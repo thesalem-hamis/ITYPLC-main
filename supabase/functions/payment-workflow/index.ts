@@ -282,8 +282,14 @@ async function handleSubmit(admin: ReturnType<typeof getAdminClient>, actorId: s
   if (typeof evidencePathRaw === 'string' && evidencePathRaw.trim().length > 0) {
     evidencePath = checkedString(evidencePathRaw, 'payment evidence path', 500)
     const expectedPrefix = `${profile.zone_id}/`
-    if (!evidencePath.startsWith(expectedPrefix) || evidencePath.split('/').some((part) => part === '..')) {
-      throw new Error('The payment evidence does not belong to your zone.')
+    const paths = evidencePath.startsWith('[') ? JSON.parse(evidencePath) : [evidencePath]
+    if (!Array.isArray(paths) || paths.length === 0) {
+      throw new Error('A valid payment evidence path is required.')
+    }
+    for (const p of paths) {
+      if (typeof p !== 'string' || !p.startsWith(expectedPrefix) || p.split('/').some((part) => part === '..')) {
+        throw new Error('The payment evidence does not belong to your zone.')
+      }
     }
   }
 
@@ -302,17 +308,20 @@ async function handleSubmit(admin: ReturnType<typeof getAdminClient>, actorId: s
     }
 
     if (evidencePath) {
-      const separator = evidencePath.lastIndexOf('/')
-      const folder = evidencePath.slice(0, separator)
-      const fileName = evidencePath.slice(separator + 1)
-      const { data: evidence, error: evidenceError } = await admin.storage
-        .from('payment-evidence')
-        .list(folder, { search: fileName, limit: 10 })
-      if (evidenceError) throw evidenceError
-      const file = evidence.find((item) => item.name === fileName)
-      const fileSize = Number(file?.metadata?.size)
-      if (!file || !['application/pdf', 'image/jpeg', 'image/png'].includes(String(file.metadata?.mimetype ?? '')) || !Number.isFinite(fileSize) || fileSize <= 0 || fileSize > 10 * 1024 * 1024) {
-        throw new Error('The uploaded proof is missing or is not a supported file.')
+      const paths = evidencePath.startsWith('[') ? JSON.parse(evidencePath) : [evidencePath]
+      for (const p of paths) {
+        const separator = p.lastIndexOf('/')
+        const folder = p.slice(0, separator)
+        const fileName = p.slice(separator + 1)
+        const { data: evidence, error: evidenceError } = await admin.storage
+          .from('payment-evidence')
+          .list(folder, { search: fileName, limit: 10 })
+        if (evidenceError) throw evidenceError
+        const file = evidence.find((item) => item.name === fileName)
+        const fileSize = Number(file?.metadata?.size)
+        if (!file || !['application/pdf', 'image/jpeg', 'image/png'].includes(String(file.metadata?.mimetype ?? '')) || !Number.isFinite(fileSize) || fileSize <= 0 || fileSize > 10 * 1024 * 1024) {
+          throw new Error('The uploaded proof is missing or is not a supported file.')
+        }
       }
     }
 
@@ -366,7 +375,8 @@ async function handleSubmit(admin: ReturnType<typeof getAdminClient>, actorId: s
   } catch (error) {
     if (!persisted) {
       if (evidencePath) {
-        const { error: cleanupError } = await admin.storage.from('payment-evidence').remove([evidencePath])
+        const paths = evidencePath.startsWith('[') ? JSON.parse(evidencePath) : [evidencePath]
+        const { error: cleanupError } = await admin.storage.from('payment-evidence').remove(paths)
         if (cleanupError) console.error('[payment-workflow] Could not remove rejected evidence:', cleanupError.message)
       }
     }
