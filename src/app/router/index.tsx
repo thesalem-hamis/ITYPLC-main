@@ -24,7 +24,6 @@ import ZonePaymentsPage from '@/pages/zone/ZonePaymentsPage'
 import GalleryPage from '@/pages/public/GalleryPage'
 import ZoneAddDelegatePage from '@/pages/zone/ZoneAddDelegatePage'
 import TicketPage from '@/pages/public/TicketPage'
-import ToolsPassPage from '@/pages/admin/ToolsPassPage'
 import KingsPassPage from '@/pages/admin/KingsPassPage'
 import DelegateTargetsPage from '@/pages/admin/DelegateTargetsPage'
 
@@ -62,7 +61,7 @@ export const router = createBrowserRouter([
       { path: 'imports', element: <ImportsExportsPage /> },
       { path: 'exports', element: <ImportsExportsPage /> },
       { path: 'kingspass', element: <KingsPassPage /> },
-      { path: 'tools-pass', element: <ToolsPassPage /> },
+      { path: 'tools-pass', element: <Navigate to='/admin/kingspass' replace /> },
       { path: 'delegate-targets', element: <DelegateTargetsPage /> },
     ],
   },

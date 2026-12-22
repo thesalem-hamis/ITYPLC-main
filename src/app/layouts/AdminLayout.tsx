@@ -36,7 +36,7 @@
 //   )
 // }
 
-import { CreditCard, FileInput, FileSpreadsheet, KeyRound, LayoutDashboard, MapPinned, Target, Users } from 'lucide-react'
+import { CreditCard, FileInput, KeyRound, LayoutDashboard, MapPinned, Target, Users } from 'lucide-react'
 
 import { paths } from '@/app/router/paths'
 import type { PortalNavGroup } from '@/components/shared/portalNav'
@@ -62,8 +62,7 @@ const groups: PortalNavGroup[] = [
     label: 'Data',
     items: [
       { to: paths.admin.imports, label: 'Imports & Exports', icon: FileInput },
-      { to: paths.admin.kingspass, label: 'KingsPass Export', shortLabel: 'KingsPass', icon: FileSpreadsheet },
-      { to: paths.admin.toolsPass, label: 'Kings Pass Activation', shortLabel: 'Kings Pass', icon: KeyRound },
+      { to: paths.admin.kingspass, label: 'Kings Pass', shortLabel: 'Kings Pass', icon: KeyRound },
     ],
   },
 ]
