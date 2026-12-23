@@ -1,6 +1,6 @@
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Download } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 
 import { paths } from '@/app/router/paths'
@@ -17,16 +17,32 @@ import { IssuedVouchersCard } from '@/features/payments/hq/IssuedVouchersCard'
 import { IssueEspeesCard } from '@/features/payments/hq/IssueEspeesCard'
 import { PaymentsStatStrip } from '@/features/payments/hq/PaymentsStatStrip'
 import { btnMd, btnOutline } from '@/features/payments/hq/buttonStyles'
+import { supabase } from '@/lib/supabase'
 import { cn } from '@/lib/utils'
 
 export default function PaymentsPage() {
   const [notice, setNotice] = useState<string | null>(null)
   const [pageError, setPageError] = useState<string | null>(null)
+  const queryClient = useQueryClient()
 
   const zones = useQuery({ queryKey: ['payment-zone-names'], queryFn: fetchZoneNames })
   const allocations = useQuery({ queryKey: ['zone-allocations'], queryFn: fetchZoneAllocations })
   const vouchers = useQuery({ queryKey: ['issued-vouchers'], queryFn: fetchIssuedVouchers })
   const approved = useQuery({ queryKey: ['payments-approved-count'], queryFn: fetchApprovedCount })
+
+  useEffect(() => {
+    const channel = supabase
+      .channel('admin-payments-realtime')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'registration_allocations' }, () => {
+        void queryClient.invalidateQueries({ queryKey: ['issued-vouchers'] })
+        void queryClient.invalidateQueries({ queryKey: ['zone-allocations'] })
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'zone_registration_capacity' }, () => {
+        void queryClient.invalidateQueries({ queryKey: ['zone-allocations'] })
+      })
+      .subscribe()
+    return () => void supabase.removeChannel(channel)
+  }, [queryClient])
 
   const issuedTotal = allocations.data?.reduce((sum, row) => sum + row.approved_spaces, 0)
 

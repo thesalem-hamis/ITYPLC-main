@@ -1009,9 +1009,23 @@ export default function ZonePaymentsPage() {
       .on(
         'postgres_changes',
         {
-          event: 'UPDATE',
+          event: '*',
           schema: 'public',
           table: 'payment_submissions',
+          filter: `zone_id=eq.${zoneId}`,
+        },
+        () => {
+          void participants.refetch()
+          void submissions.refetch()
+          void allocations.refetch()
+        },
+      )
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'zone_registration_capacity',
           filter: `zone_id=eq.${zoneId}`,
         },
         () => {

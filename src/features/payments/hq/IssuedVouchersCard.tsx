@@ -1,7 +1,7 @@
 // import { ListChecks } from 'lucide-react'
 // import { useState } from 'react'
 
-// import { allocationStatus, type ZoneAllocation } from '@/features/allocations/api'
+// 
 // import { BLUE } from '@/features/auth/authStyles'
 // import { cn } from '@/lib/utils'
 // import { formatEspees } from '../voucher'
@@ -12,7 +12,7 @@
 // const COLLAPSED = 5
 
 // const chip = 'inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium whitespace-nowrap ring-1 ring-inset'
-// function StatusChip({ voucher, allocation }: { voucher: IssuedVoucher; allocation: ZoneAllocation | undefined }) {
+// function StatusChip({ voucher }: { voucher: IssuedVoucher }) {
 //   const tone =
 //     voucher.status === 'revoked'
 //       ? ['Revoked', 'bg-slate-100 text-slate-600 ring-slate-500/15']
@@ -64,7 +64,7 @@
 //               <li key={voucher.id} className="grid gap-2 py-4 first:pt-1">
 //                 <div className="flex items-start justify-between gap-3">
 //                   <p className="min-w-0 font-semibold break-words" style={{ color: BLUE }}>{zoneName(voucher.zone_id)}</p>
-//                   <StatusChip voucher={voucher} allocation={byZone.get(voucher.zone_id)} />
+//                   <StatusChip voucher={voucher} />
 //                 </div>
 //                 <dl className="grid grid-cols-3 gap-2 text-sm">
 //                   <div><dt className="text-[11px] text-muted-foreground">Issued</dt><dd className="font-semibold tabular-nums">{voucher.allocated_spaces.toLocaleString()}</dd></div>
@@ -99,7 +99,7 @@
 //                     <td className="px-3 py-2.5 font-semibold tabular-nums">{formatEspees(voucher.allocated_spaces)}</td>
 //                     <td className="px-3 py-2.5 whitespace-nowrap">{formatDate(voucher.created_at)}</td>
 //                     <td className="px-3 py-2.5 font-semibold tabular-nums">{(byZone.get(voucher.zone_id)?.remaining_spaces ?? 0).toLocaleString()}</td>
-//                     <td className="px-3 py-2.5"><StatusChip voucher={voucher} allocation={byZone.get(voucher.zone_id)} /></td>
+//                     <td className="px-3 py-2.5"><StatusChip voucher={voucher} /></td>
 //                   </tr>
 //                 ))}
 //               </tbody>
@@ -115,7 +115,8 @@
 import { ListChecks } from 'lucide-react'
 import { useState } from 'react'
 
-import { allocationStatus, type ZoneAllocation } from '@/features/allocations/api'
+
+import type { ZoneAllocation } from '@/features/allocations/api'
 import { BLUE } from '@/features/auth/authStyles'
 import { cn } from '@/lib/utils'
 import { CardHeading, cardClass } from './CardHeading'
@@ -127,15 +128,11 @@ const focusRing = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-
 const COLLAPSED = 5
 
 const chip = 'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium whitespace-nowrap'
-function StatusChip({ voucher, allocation }: { voucher: IssuedVoucher; allocation: ZoneAllocation | undefined }) {
+function StatusChip({ voucher }: { voucher: IssuedVoucher }) {
   const tone =
     voucher.status === 'revoked'
       ? ['Revoked', 'border-slate-500/20 bg-slate-100 text-slate-600']
-      : !allocation || allocationStatus(allocation) === 'exhausted'
-        ? ['Exhausted', 'border-rose-600/20 bg-rose-50 text-rose-700']
-        : allocationStatus(allocation) === 'approaching'
-          ? ['Low', 'border-amber-600/20 bg-amber-50 text-amber-700']
-          : ['Active', 'border-emerald-600/20 bg-emerald-50 text-emerald-700']
+      : ['Active', 'border-emerald-600/20 bg-emerald-50 text-emerald-700']
   return (
     <span className={cn(chip, tone[1])}>
       <span aria-hidden className="size-1.5 rounded-full bg-current" />
@@ -179,7 +176,7 @@ export function IssuedVouchersCard({ vouchers, zones, allocations, loading, fail
               <li key={voucher.id} className="grid gap-3 rounded-xl border border-border p-3">
                 <div className="flex items-start justify-between gap-3">
                   <ZoneChip id={voucher.zone_id} name={zoneName(voucher.zone_id)} className="flex-1" />
-                  <StatusChip voucher={voucher} allocation={byZone.get(voucher.zone_id)} />
+                  <StatusChip voucher={voucher} />
                 </div>
                 <dl className="grid grid-cols-3 gap-2 text-sm">
                   <div><dt className="text-[11px] text-muted-foreground">Issued</dt><dd className="font-semibold"><EspeesAmount value={voucher.allocated_spaces} /></dd></div>
@@ -210,7 +207,7 @@ export function IssuedVouchersCard({ vouchers, zones, allocations, loading, fail
                     <td className="px-2.5 py-2.5 2xl:px-3 font-semibold"><EspeesAmount value={voucher.allocated_spaces} /></td>
                     <td className="px-2.5 py-2.5 2xl:px-3 whitespace-nowrap">{formatDate(voucher.created_at)}</td>
                     <td className="px-2.5 py-2.5 2xl:px-3 font-semibold"><EspeesAmount value={byZone.get(voucher.zone_id)?.remaining_spaces ?? 0} /></td>
-                    <td className="px-2.5 py-2.5 2xl:px-3"><StatusChip voucher={voucher} allocation={byZone.get(voucher.zone_id)} /></td>
+                    <td className="px-2.5 py-2.5 2xl:px-3"><StatusChip voucher={voucher} /></td>
                   </tr>
                 ))}
               </tbody>
