@@ -418,7 +418,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sh
 import { KINGSPASS_API_CONNECTED, fetchIssuances, issueKingsPasses, setKingspassStatus } from '@/features/kingspass/api'
 import { DelegatePanel } from '@/features/kingspass/DelegatePanel'
 import { KingsPassStatStrip } from '@/features/kingspass/KingsPassStatStrip'
-import { KingsPassTable } from '@/features/kingspass/KingspassTable'
+import { KingsPassTable } from '@/features/kingspass/KingsPassTable'
 import { RecentActivity } from '@/features/kingspass/RecentActivity'
 import { STATUS, toPassRow, type Issuance, type PassRow, type PassStatus } from '@/features/kingspass/status'
 import { fetchAllDelegates, type DelegateFilters } from '@/features/participants/delegatesApi'
