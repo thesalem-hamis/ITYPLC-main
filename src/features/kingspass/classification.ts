@@ -1,3 +1,4 @@
+import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '@/types/database'
 
 export type ColourScheme = string[]
@@ -16,7 +17,7 @@ export type Classification = {
  * Returns null fields when no mapping exists (admin must flag for review).
  */
 export async function classifyDelegate(
-  supabase: ReturnType<typeof import('@/lib/supabase').supabase>,
+  supabase: SupabaseClient<Database>,
   zoneId: string,
   designation: string,
 ): Promise<Classification> {
