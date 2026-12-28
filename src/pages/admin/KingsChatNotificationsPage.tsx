@@ -319,6 +319,10 @@ export default function KingsChatNotificationsPage() {
       )
       .every((delegate) => selectedIds.has(delegate.id))
 
+  const allSendableSelected =
+    sendableDelegates.length > 0 &&
+    sendableDelegates.every((delegate) => selectedIds.has(delegate.id))
+
   const toggleSelect = (id: string) => {
     setSelectedIds((previous) => {
       const next = new Set(previous)
@@ -342,6 +346,22 @@ export default function KingsChatNotificationsPage() {
         visibleIds.forEach((id) => next.delete(id))
       } else {
         visibleIds.forEach((id) => next.add(id))
+      }
+
+      return next
+    })
+  }
+
+  const toggleAll = () => {
+    const allIds = sendableDelegates.map((delegate) => delegate.id)
+
+    setSelectedIds((previous) => {
+      const next = new Set(previous)
+
+      if (allIds.length > 0 && allIds.every((id) => next.has(id))) {
+        allIds.forEach((id) => next.delete(id))
+      } else {
+        allIds.forEach((id) => next.add(id))
       }
 
       return next
@@ -617,6 +637,26 @@ export default function KingsChatNotificationsPage() {
                 <>
                   <Check className="mr-2 size-4" />
                   Select visible
+                </>
+              )}
+            </Button>
+
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={toggleAll}
+              disabled={sendableDelegates.length === 0}
+            >
+              {allSendableSelected ? (
+                <>
+                  <X className="mr-2 size-4" />
+                  Deselect all
+                </>
+              ) : (
+                <>
+                  <Check className="mr-2 size-4" />
+                  Select all
                 </>
               )}
             </Button>

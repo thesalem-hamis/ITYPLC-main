@@ -9,10 +9,13 @@ import { HqRowActions } from './HqRowAction'
 
 interface ListProps {
   rows: ParticipantRow[]
+  total: number
   view: 'list' | 'grid'
   selected: ReadonlyMap<string, ParticipantRow>
   activeId: string | null
   onToggle: (rows: ParticipantRow[], checked: boolean) => void
+  onSelectAll: () => void
+  onClearAll: () => void
   onOpen: (row: ParticipantRow) => void
   onReverse: (row: ParticipantRow) => void
 }
@@ -32,9 +35,11 @@ function Identity({ row, onOpen }: { row: ParticipantRow; onOpen: () => void }) 
 }
 
 /** Table on wide containers, cards on narrow ones or when grid view is chosen. Adds the zone for HQ. */
-export function HqDelegateList({ rows, view, selected, activeId, onToggle, onOpen, onReverse }: ListProps) {
+export function HqDelegateList({ rows, total, view, selected, activeId, onToggle, onSelectAll, onClearAll, onOpen, onReverse }: ListProps) {
   const count = rows.filter((row) => selected.has(row.id)).length
   const all = count === rows.length
+  const allPagesSelected = selected.size === total && total > 0
+  const pageFullySelected = all && rows.length > 0 && total > rows.length
 
   return (
     <div className="@container">
@@ -63,11 +68,26 @@ export function HqDelegateList({ rows, view, selected, activeId, onToggle, onOpe
 
       {view === 'list' ? (
         <div className="hidden @4xl:block">
+          {(pageFullySelected || allPagesSelected) ? (
+            <div className="flex items-center justify-center gap-2 border-b border-border bg-blue-50 px-4 py-2 text-sm text-blue-700">
+              {allPagesSelected ? (
+                <>
+                  <span>All {total} delegates are selected.</span>
+                  <button type="button" className="font-semibold underline" onClick={onClearAll}>Clear selection</button>
+                </>
+              ) : (
+                <>
+                  <span>All {rows.length} delegates on this page are selected.</span>
+                  <button type="button" className="font-semibold underline" onClick={onSelectAll}>Select all {total} delegates</button>
+                </>
+              )}
+            </div>
+          ) : null}
           <Table>
             <TableHeader>
               <TableRow className="bg-muted/40">
                 <TableHead className="w-10 pl-4">
-                  <Checkbox checked={all} indeterminate={!all && count > 0} onCheckedChange={(checked) => onToggle(rows, checked)} aria-label="Select everyone on this page" />
+                  <Checkbox checked={allPagesSelected || all} indeterminate={!all && count > 0} onCheckedChange={(checked) => { if (!checked) onClearAll(); else onToggle(rows, true) }} aria-label="Select everyone on this page" />
                 </TableHead>
                 <TableHead>Delegate</TableHead>
                 <TableHead>Designation</TableHead>
