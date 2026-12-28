@@ -1,5 +1,5 @@
 
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   AlertCircle,
@@ -123,6 +123,7 @@ export default function KingsChatNotificationsPage() {
     error,
   } = useQuery({
     queryKey: ['kings-chat-notifications-delegates'],
+    staleTime: Infinity,
     queryFn: async () => {
       const { data, error } = await supabase
         .from('registrations')
@@ -130,7 +131,6 @@ export default function KingsChatNotificationsPage() {
           'id, first_name, surname, designation, zone_id, kingschat_username, payment_status, kingspass_ticket_category, kingspass_ticket_id, kingspass_colour_scheme, kingspass_eligible',
         )
         .eq('payment_status', 'paid')
-        .eq('kingspass_eligible', true)
         .order('surname', { ascending: true })
 
       if (error) throw error
@@ -143,12 +143,13 @@ export default function KingsChatNotificationsPage() {
     isLoading: notifLoading,
   } = useQuery({
     queryKey: ['kings-chat-notifications-records'],
+    staleTime: Infinity,
     queryFn: async () => {
       const { data, error } = await supabase
         .from('kings_chat_notifications')
         .select('*')
         .order('created_at', { ascending: false })
-        .limit(200)
+        .limit(500)
 
       if (error) throw error
       return (data ?? []) as NotificationRecord[]
@@ -157,6 +158,7 @@ export default function KingsChatNotificationsPage() {
 
   const { data: zones = [] } = useQuery({
     queryKey: ['kings-chat-notifications-zones'],
+    staleTime: 5 * 60 * 1000,
     queryFn: async () => {
       const { data, error } = await supabase
         .from('zones')
@@ -178,40 +180,59 @@ export default function KingsChatNotificationsPage() {
     [notifications],
   )
 
+  const [isLive, setIsLive] = useState(false)
+
   useEffect(() => {
     const channel = supabase
-      .channel('kings-pass-invitations-realtime')
+      .channel('kings-chat-notifications-realtime')
       .on(
         'postgres_changes',
-        {
-          event: '*',
-          schema: 'public',
-          table: 'registrations',
-        },
-        () => {
-          void queryClient.invalidateQueries({
-            queryKey: ['kings-chat-notifications-delegates'],
-          })
+        { event: '*', schema: 'public', table: 'registrations' },
+        (payload) => {
+          queryClient.setQueryData<NotificationDelegate[]>(
+            ['kings-chat-notifications-delegates'],
+            (old = []) => {
+              if (payload.eventType === 'DELETE') {
+                return old.filter((d) => d.id !== (payload.old as { id: string }).id)
+              }
+              const incoming = payload.new as NotificationDelegate
+              if (incoming.payment_status !== 'paid') {
+                return old.filter((d) => d.id !== incoming.id)
+              }
+              const idx = old.findIndex((d) => d.id === incoming.id)
+              if (idx === -1) return [...old, incoming].sort((a, b) => a.surname.localeCompare(b.surname))
+              const next = [...old]
+              next[idx] = incoming
+              return next
+            },
+          )
         },
       )
       .on(
         'postgres_changes',
-        {
-          event: '*',
-          schema: 'public',
-          table: 'kings_chat_notifications',
-        },
-        () => {
-          void queryClient.invalidateQueries({
-            queryKey: ['kings-chat-notifications-records'],
-          })
+        { event: '*', schema: 'public', table: 'kings_chat_notifications' },
+        (payload) => {
+          queryClient.setQueryData<NotificationRecord[]>(
+            ['kings-chat-notifications-records'],
+            (old = []) => {
+              if (payload.eventType === 'DELETE') {
+                return old.filter((r) => r.id !== (payload.old as { id: string }).id)
+              }
+              const incoming = payload.new as NotificationRecord
+              const idx = old.findIndex((r) => r.id === incoming.id)
+              if (idx === -1) return [incoming, ...old]
+              const next = [...old]
+              next[idx] = incoming
+              return next
+            },
+          )
         },
       )
-      .subscribe()
+      .subscribe((status) => {
+        setIsLive(status === 'SUBSCRIBED')
+      })
 
-    return () => {
-      void supabase.removeChannel(channel)
-    }
+    return () => { void supabase.removeChannel(channel); setIsLive(false) }
   }, [queryClient])
 
   // The server resolves the actual ticket ID from the live King's Pass API.
@@ -239,21 +260,19 @@ export default function KingsChatNotificationsPage() {
   )
 
   const selectedCount = selectedDelegates.length
-  const eligibleCount = delegates.length
 
-  const hasKingschat = delegates.filter(
-    (delegate) => normaliseUsername(delegate.kingschat_username),
-  ).length
-
-  const missingRequirements = delegates.filter((delegate) => {
-    const username = normaliseUsername(delegate.kingschat_username)
-    const category = delegate.kingspass_ticket_category?.trim()
-    return !username || !category || !TICKET_IDS[category]
-  }).length
+  const { eligibleCount, hasKingschat, missingRequirements } = useMemo(() => ({
+    eligibleCount: delegates.length,
+    hasKingschat: delegates.filter((d) => normaliseUsername(d.kingschat_username)).length,
+    missingRequirements: delegates.filter((d) => {
+      const username = normaliseUsername(d.kingschat_username)
+      const category = d.kingspass_ticket_category?.trim()
+      return !username || !category || !TICKET_IDS[category]
+    }).length,
+  }), [delegates])
 
   const notificationStats = useMemo(() => {
     const latest = [...latestNotificationByRegistration.values()]
-
     return {
       pending: latest.filter((item) => item.status === 'pending').length,
       sending: latest.filter((item) => item.status === 'sending').length,
@@ -269,6 +288,9 @@ export default function KingsChatNotificationsPage() {
     if (!term) return delegates
 
     return delegates.filter((delegate) => {
+      // Always keep previously selected delegates visible so search doesn't deselect them
+      if (selectedIds.has(delegate.id)) return true
+
       const searchable = [
         delegate.first_name,
         delegate.surname,
@@ -285,7 +307,7 @@ export default function KingsChatNotificationsPage() {
 
       return searchable.includes(term)
     })
-  }, [delegates, searchTerm, zoneById])
+  }, [delegates, searchTerm, zoneById, selectedIds])
 
   const allVisibleSendableSelected =
     filteredDelegates.filter((delegate) =>
@@ -330,12 +352,8 @@ export default function KingsChatNotificationsPage() {
 
   const refreshData = async () => {
     await Promise.all([
-      queryClient.invalidateQueries({
-        queryKey: ['kings-chat-notifications-records'],
-      }),
-      queryClient.invalidateQueries({
-        queryKey: ['kings-chat-notifications-delegates'],
-      }),
+      queryClient.invalidateQueries({ queryKey: ['kings-chat-notifications-records'] }),
+      queryClient.invalidateQueries({ queryKey: ['kings-chat-notifications-delegates'] }),
     ])
   }
 
@@ -474,6 +492,16 @@ export default function KingsChatNotificationsPage() {
               King's Pass invitations using each delegate's registered King's
               Chat username and assigned ticket category.
             </p>
+
+            <div className="mt-3 inline-flex items-center gap-1.5 text-xs font-medium">
+              <span className={cn(
+                'size-2 rounded-full',
+                isLive ? 'animate-pulse bg-emerald-500' : 'bg-slate-400',
+              )} />
+              <span className={isLive ? 'text-emerald-700' : 'text-muted-foreground'}>
+                {isLive ? 'Live — updates automatically' : 'Connecting…'}
+              </span>
+            </div>
           </div>
 
           <div className="flex shrink-0 items-center gap-3 rounded-2xl border border-border bg-background/80 p-4">
@@ -482,9 +510,9 @@ export default function KingsChatNotificationsPage() {
             </div>
             <div>
               <p className="text-xs font-medium text-muted-foreground">
-                Paid & eligible
+                Paid
               </p>
-              <p className="text-2xl font-bold tabular-nums text-foreground">
+              <p className="text-2xl font-bold tabular-nums text-foreground transition-all duration-300">
                 {eligibleCount.toLocaleString()}
               </p>
             </div>
@@ -516,13 +544,14 @@ export default function KingsChatNotificationsPage() {
           <h2 className="text-sm font-semibold text-foreground">
             Invitation overview
           </h2>
-          <span className="text-xs text-muted-foreground">
-            Latest recorded status per delegate
+          <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+            <span className={cn('size-1.5 rounded-full', isLive ? 'animate-pulse bg-emerald-500' : 'bg-slate-400')} />
+            {isLive ? 'Live · ' : ''}Latest recorded status per delegate
           </span>
         </div>
 
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
-          <StatCard title="Paid & Eligible" value={eligibleCount} icon={Users} tone="primary" />
+          <StatCard title="Paid" value={eligibleCount} icon={Users} tone="primary" />
           <StatCard title="Username Available" value={hasKingschat} icon={User} tone="success" />
           <StatCard title="Missing Requirements" value={missingRequirements} icon={AlertCircle} tone="warning" />
           <StatCard title="Selected" value={selectedCount} icon={Check} tone="info" />
@@ -1165,15 +1194,29 @@ function StatCard({
     danger: { icon: 'bg-rose-500/10 text-rose-600', value: 'text-rose-700 dark:text-rose-400' },
   }
 
+  const [flash, setFlash] = useState(false)
+  const prevValue = useRef(value)
+  useEffect(() => {
+    if (prevValue.current !== value) {
+      prevValue.current = value
+      setFlash(true)
+      const t = setTimeout(() => setFlash(false), 800)
+      return () => clearTimeout(t)
+    }
+  }, [value])
+
   return (
-    <div className="rounded-2xl border border-border bg-card p-4 shadow-sm transition-shadow hover:shadow-md">
+    <div className={cn(
+      'rounded-2xl border border-border bg-card p-4 shadow-sm transition-all duration-300 hover:shadow-md',
+      flash && 'ring-2 ring-primary/30 bg-primary/[0.03]',
+    )}>
       <div className="flex items-center justify-between gap-2">
         <p className="text-xs font-medium leading-5 text-muted-foreground">{title}</p>
         <div className={cn('flex size-9 shrink-0 items-center justify-center rounded-xl', styles[tone].icon)}>
           <Icon className="size-4" />
         </div>
       </div>
-      <p className={cn('mt-3 text-2xl font-bold tracking-tight tabular-nums', styles[tone].value)}>
+      <p className={cn('mt-3 text-2xl font-bold tracking-tight tabular-nums transition-all duration-300', styles[tone].value, flash && 'scale-110')}>
         {value.toLocaleString()}
       </p>
     </div>

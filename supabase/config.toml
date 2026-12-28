@@ -61,3 +61,7 @@ verify_jwt = true
 
 [functions.kings-pass-export]
 verify_jwt = true
+
+# KingsPass reminder emails require a signed-in HQ admin (validated inside the function).
+[functions.send-kingspass-reminder]
+verify_jwt = true

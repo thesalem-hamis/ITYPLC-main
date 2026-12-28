@@ -1,5 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Download, LayoutGrid, List, RefreshCw, Search, SlidersHorizontal, Undo2, Upload, X } from 'lucide-react'
+import { Download, LayoutGrid, List, Mail, RefreshCw, Search, SlidersHorizontal, Undo2, Upload, X } from 'lucide-react'
 import { useMemo, useState, useSyncExternalStore } from 'react'
 import { Link } from 'react-router-dom'
 
@@ -36,6 +36,8 @@ import {
 import { HqDelegateList } from './HqDelegateList'
 import { HqDelegateStats } from './HqDelegateStats'
 import { ReversePaymentDialog } from './ReversePaymentDialog'
+import { SendKingsPassReminderDialog } from './SendKingsPassReminderDialog'
+import { sendKingsPassReminder } from './sendKingsPassReminder'
 
 const linkButton = 'inline-flex h-10 items-center gap-2 rounded-full px-4 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
 
@@ -68,6 +70,9 @@ export function HqDelegates() {
   const [exporting, setExporting] = useState(false)
   const [exportError, setExportError] = useState(false)
   const [reversing, setReversing] = useState<ParticipantRow | null>(null)
+  const [reminderOpen, setReminderOpen] = useState(false)
+  const [reminderError, setReminderError] = useState<string | null>(null)
+  const [reminderDone, setReminderDone] = useState<{ sent: number; failed: number } | null>(null)
   const debouncedSearch = useDebouncedValue(search)
 
   const zones = useQuery({ queryKey: ZONE_OPTIONS_KEY, queryFn: fetchZoneOptions })
@@ -82,12 +87,14 @@ export function HqDelegates() {
 
   const rows = list.data?.rows ?? []
   const total = list.data?.total ?? 0
-  // Keep the open panel in step with refreshed data
   const current = active ? (rows.find((row) => row.id === active.id) ?? active) : null
   const activeFilters = (Object.keys(filters) as FilterKey[]).filter((key) => filters[key] !== 'all')
   const filtered = activeFilters.length > 0 || search.trim() !== ''
 
-  // If rows disappear (live updates, a reversal), don't leave the user on a page that no longer exists
+  // Eligible = selected delegates excluding Zonal Managers
+  const eligibleSelected = [...selected.values()].filter((r) => r.designation !== 'Zonal Manager')
+  const skippedSelected = selected.size - eligibleSelected.length
+
   if (list.data && !list.isPlaceholderData && page > 0 && page * pageSize >= list.data.total) {
     setPage(Math.max(Math.ceil(list.data.total / pageSize) - 1, 0))
   }
@@ -107,10 +114,20 @@ export function HqDelegates() {
     },
   })
 
-  /** Any change to what is listed goes back to page one and drops the selection. */
+  const sendReminder = useMutation({
+    mutationFn: () => sendKingsPassReminder(eligibleSelected.map((r) => r.id)),
+    onSuccess: (data) => {
+      setReminderDone({ sent: data.sent, failed: data.failed })
+      setReminderOpen(false)
+    },
+    onError: (err) => {
+      setReminderError(err instanceof Error ? err.message : 'Failed to send reminders.')
+    },
+  })
+
+  /** Changing search/filters only resets the page — selection is preserved. */
   function reset() {
     setPage(0)
-    setSelected(new Map())
   }
   function setFilter(key: FilterKey, value: string) {
     setFilters((previous) => ({ ...previous, [key]: value }) as Filters)
@@ -120,6 +137,7 @@ export function HqDelegates() {
     setSearch('')
     setFilters(noFilters)
     reset()
+    setSelected(new Map())
   }
   function toggle(changed: ParticipantRow[], checked: boolean) {
     setSelected((previous) => {
@@ -138,6 +156,16 @@ export function HqDelegates() {
   function askReverse(row: ParticipantRow) {
     reverse.reset()
     setReversing(row)
+  }
+  function openReminderDialog() {
+    sendReminder.reset()
+    setReminderError(null)
+    setReminderDone(null)
+    setReminderOpen(true)
+  }
+  function confirmReminder() {
+    setReminderError(null)
+    sendReminder.mutate()
   }
   async function runExport(load: () => Promise<ParticipantRow[]>, name: string) {
     setExporting(true)
@@ -197,6 +225,16 @@ export function HqDelegates() {
         <HqDelegateStats />
 
         <div className="flex flex-wrap gap-2">
+          <Button
+            variant="outline"
+            className="h-10 rounded-full border-blue-200 bg-blue-50 px-4 text-blue-700 hover:bg-blue-100 hover:text-blue-800 disabled:opacity-50"
+            onClick={openReminderDialog}
+            disabled={selected.size === 0}
+            title={selected.size === 0 ? 'Select delegates first' : `Send KingsPass reminder to ${eligibleSelected.length} delegate${eligibleSelected.length !== 1 ? 's' : ''}`}
+          >
+            <Mail aria-hidden className="size-4" />
+            {selected.size > 0 ? `Send Reminder (${selected.size})` : 'Send Reminder'}
+          </Button>
           <DropdownMenu>
             <DropdownMenuTrigger render={<Button variant="outline" disabled={exporting} className="h-10 rounded-full px-4" />}>
               <Download aria-hidden /> {exporting ? 'Exporting…' : 'Export delegate list'}
@@ -219,7 +257,13 @@ export function HqDelegates() {
             <Upload aria-hidden className="size-4" /> Import delegates
           </Link>
         </div>
+
         {exportError ? <p role="alert" className="text-sm text-destructive">The export failed. Please try again.</p> : null}
+        {reminderDone ? (
+          <p role="status" className="text-sm text-green-700">
+            ✓ Reminder sent to {reminderDone.sent} delegate{reminderDone.sent !== 1 ? 's' : ''}{reminderDone.failed > 0 ? ` · ${reminderDone.failed} failed` : ''}.
+          </p>
+        ) : null}
 
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative min-w-56 flex-1">
@@ -348,7 +392,6 @@ export function HqDelegates() {
       ) : null}
 
       <Sheet open={!wide && current !== null} onOpenChange={(isOpen) => (isOpen ? undefined : setActive(null))}>
-        {/* z-60 sits above the phone tab bar */}
         <SheetContent side="right" className={`z-60 w-full overflow-y-auto sm:max-w-md ${popupClass}`}>
           <SheetHeader>
             <SheetTitle>Delegate Details</SheetTitle>
@@ -363,6 +406,16 @@ export function HqDelegates() {
         error={reverse.isError ? (reverse.error instanceof Error ? reverse.error.message : 'The payment could not be reversed. Please try again.') : null}
         onConfirm={(reason) => reversing && reverse.mutate({ id: reversing.id, reason })}
         onClose={() => setReversing(null)}
+      />
+
+      <SendKingsPassReminderDialog
+        open={reminderOpen}
+        eligibleCount={eligibleSelected.length}
+        skippedCount={skippedSelected}
+        pending={sendReminder.isPending}
+        error={reminderError}
+        onConfirm={confirmReminder}
+        onRequestClose={() => { if (!sendReminder.isPending) { setReminderOpen(false); setReminderError(null) } }}
       />
     </div>
   )
