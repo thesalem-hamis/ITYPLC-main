@@ -123,7 +123,7 @@ export default function KingsChatNotificationsPage() {
     error,
   } = useQuery({
     queryKey: ['kings-chat-notifications-delegates'],
-    staleTime: Infinity,
+    refetchInterval: 30_000,
     queryFn: async () => {
       const { data, error } = await supabase
         .from('registrations')
@@ -143,7 +143,7 @@ export default function KingsChatNotificationsPage() {
     isLoading: notifLoading,
   } = useQuery({
     queryKey: ['kings-chat-notifications-records'],
-    staleTime: Infinity,
+    refetchInterval: 30_000,
     queryFn: async () => {
       const { data, error } = await supabase
         .from('kings_chat_notifications')
