@@ -149,6 +149,10 @@ export function HqDelegates() {
       return next
     })
   }
+  async function selectAll() {
+    const all = await fetchAllMatching({ ...query, page: 0, pageSize: total })
+    setSelected(new Map(all.map((r) => [r.id, r])))
+  }
   function open(row: ParticipantRow) {
     setActive(row)
     setTab('overview')
@@ -362,7 +366,7 @@ export function HqDelegates() {
             </div>
           ) : null}
           {rows.length > 0 ? (
-            <HqDelegateList rows={rows} view={view} selected={selected} activeId={current?.id ?? null} onToggle={toggle} onOpen={open} onReverse={askReverse} />
+            <HqDelegateList rows={rows} total={total} view={view} selected={selected} activeId={current?.id ?? null} onToggle={toggle} onSelectAll={() => void selectAll()} onClearAll={() => setSelected(new Map())} onOpen={open} onReverse={askReverse} />
           ) : null}
           {total > 0 ? (
             <DelegatePagination
