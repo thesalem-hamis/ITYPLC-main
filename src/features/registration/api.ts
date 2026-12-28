@@ -84,11 +84,26 @@ export async function submitRegistration(
   let serverMessage: string | undefined
   if (context && typeof context.json === 'function') {
     try {
-      const payload = (await context.json()) as { message?: string }
-      serverMessage = payload?.message
+      const payload = (await context.json()) as { message?: string; error?: string; msg?: string; details?: string }
+      serverMessage = payload?.message || payload?.error || payload?.msg || payload?.details
     } catch {
       // ignore body parse failures
     }
+  }
+
+  // Fallback: try reading the response body as text
+  if (!serverMessage && context && typeof context.text === 'function') {
+    try {
+      const text = await context.text()
+      if (text && text.trim()) serverMessage = text.trim()
+    } catch {
+      // ignore
+    }
+  }
+
+  // Fallback: check the error object's own message
+  if (!serverMessage && error instanceof Error && error.message) {
+    serverMessage = error.message
   }
 
   if (status === 422 || status === 413) {
@@ -102,8 +117,15 @@ export async function submitRegistration(
 }
 
 export function submitErrorMessage(error: unknown): string {
-  if (error instanceof RegistrationSubmitError && error.serverMessage) {
-    return error.serverMessage
+  if (error instanceof RegistrationSubmitError) {
+    if (error.serverMessage) return error.serverMessage
+    if (error instanceof Error && error.message && error.message !== error.kind) {
+      return error.message
+    }
+  }
+
+  if (error instanceof Error && error.message) {
+    return error.message
   }
 
   const kind =
@@ -112,9 +134,6 @@ export function submitErrorMessage(error: unknown): string {
   switch (kind) {
     case 'not-configured':
       return 'Registration is not available right now. Please try again later.'
-
-    case 'rejected':
-      return 'Some of your details were not accepted. Please check the form and try again.'
 
     case 'network':
       return 'We could not reach the server. Check your connection and try again.'
