@@ -1124,6 +1124,10 @@ export type Database = {
           consent_acknowledged: boolean
           kingspass_status: string
           kingspass_exported_at: string | null
+          kingspass_ticket_category: string | null
+          kingspass_ticket_id: string | null
+          kingspass_colour_scheme: string[] | null
+          kingspass_eligible: boolean
           created_at: string
           updated_at: string
         }
@@ -1149,6 +1153,10 @@ export type Database = {
           consent_acknowledged?: boolean
           kingspass_status?: string
           kingspass_exported_at?: string | null
+          kingspass_ticket_category?: string | null
+          kingspass_ticket_id?: string | null
+          kingspass_colour_scheme?: string[] | null
+          kingspass_eligible?: boolean
           created_at?: string
           updated_at?: string
         }
@@ -1174,6 +1182,10 @@ export type Database = {
           consent_acknowledged?: boolean
           kingspass_status?: string
           kingspass_exported_at?: string | null
+          kingspass_ticket_category?: string | null
+          kingspass_ticket_id?: string | null
+          kingspass_colour_scheme?: string[] | null
+          kingspass_eligible?: boolean
           created_at?: string
           updated_at?: string
         }
@@ -1705,6 +1717,103 @@ export type Database = {
         }
         Update: Record<string, never>
         Relationships: []
+      }
+      kings_pass_classification_mapping: {
+        Row: {
+          id: string
+          zone_id: string
+          designation: string
+          ticket_category: string
+          ticket_id: string | null
+          colour_scheme: string[]
+          is_active: boolean
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          zone_id: string
+          designation: string
+          ticket_category: string
+          ticket_id?: string | null
+          colour_scheme?: string[]
+          is_active?: boolean
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          zone_id?: string
+          designation?: string
+          ticket_category?: string
+          ticket_id?: string | null
+          colour_scheme?: string[]
+          is_active?: boolean
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'kings_pass_classification_mapping_zone_id_fkey'
+            columns: ['zone_id']
+            isOneToOne: false
+            referencedRelation: 'zones'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+      kings_chat_notifications: {
+        Row: {
+          id: string
+          registration_id: string
+          ticket_id: string | null
+          kcusername: string
+          message: string
+          status: string
+          error_message: string | null
+          error_code: string | null
+          attempt_number: number
+          sent_at: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          registration_id: string
+          ticket_id?: string | null
+          kcusername: string
+          message: string
+          status?: string
+          error_message?: string | null
+          error_code?: string | null
+          attempt_number?: number
+          sent_at?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          registration_id?: string
+          ticket_id?: string | null
+          kcusername?: string
+          message?: string
+          status?: string
+          error_message?: string | null
+          error_code?: string | null
+          attempt_number?: number
+          sent_at?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'kings_chat_notifications_registration_id_fkey'
+            columns: ['registration_id']
+            isOneToOne: false
+            referencedRelation: 'registrations'
+            referencedColumns: ['id']
+          },
+        ]
       }
     }
     Views: {

@@ -83,6 +83,11 @@ begin
     raise exception 'Some participants could not be confirmed; no payment was applied' using errcode = '22023';
   end if;
 
+  -- Mark confirmed delegates as King's Pass eligible
+  foreach v_rid in array v_registration_ids loop
+    perform public.set_kingspass_eligibility(v_rid, true);
+  end loop;
+
   insert into public.registration_tickets (registration_id) select unnest(v_registration_ids);
 
   update public.payment_submission_participants

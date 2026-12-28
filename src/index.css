@@ -38,18 +38,18 @@
   --card-foreground: oklch(0.145 0 0);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.145 0 0);
-  --primary: #3340f5;
+  --primary: #806D21;
   --primary-foreground: #ffffff;
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
+  --secondary: #998A57;
+  --secondary-foreground: #ffffff;
   --muted: oklch(0.97 0 0);
   --muted-foreground: #565b78;
-  --accent: rgb(51 64 245 / 0.08);
-  --accent-foreground: #14172b;
+  --accent: rgb(128 109 33 / 0.08);
+  --accent-foreground: #262626;
   --destructive: oklch(0.577 0.245 27.325);
-  --border: rgb(20 23 43 / 0.1);
-  --input: rgb(20 23 43 / 0.15);
-  --ring: #3340f5;
+  --border: rgb(38 38 38 / 0.1);
+  --input: rgb(38 38 38 / 0.15);
+  --ring: #806D21;
 }
 
 .dark {

@@ -19,6 +19,7 @@ export const paths = {
     imports: '/admin/imports',
     exports: '/admin/exports',
     importsExports: '/admin/imports',
+    kingsChatNotifications: '/admin/kings-chat-notifications',
     kingspass: '/admin/kingspass',
     toolsPass: '/admin/tools-pass',
     delegateTargets: '/admin/delegate-targets',
