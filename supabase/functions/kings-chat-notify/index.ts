@@ -1,212 +1,660 @@
-// POST /functions/v1/kings-chat-notify
-//
-// Sends personalised King's Chat colour notifications to eligible paid delegates.
-// Uses the King's Pass API notification endpoint.
-//
-// Authentication: X-EVENT-TOKEN stored as server-side secret.
-// Role: hq_admin only.
-//
-// Body: { registrationIds: string[] } or { sendAll: boolean }
 
 import { createClient } from "npm:@supabase/supabase-js@2";
 
-const SITE_URL = Deno.env.get("SITE_URL")?.trim().replace(/\/+$/, "");
-const EVENT_TOKEN = Deno.env.get("KINGSPASS_EVENT_TOKEN")?.trim();
-const KINGSPASS_BASE = (Deno.env.get("KINGSPASS_BASE_URL")?.trim().replace(/\/+$/, "")) ?? "https://kingspass.org";
+const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
+const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+const KINGSPASS_EVENT_TOKEN = Deno.env.get("KINGSPASS_EVENT_TOKEN")!;
+const KINGSPASS_BASE_URL =
+  Deno.env.get("KINGSPASS_BASE_URL") || "https://kingspass.org";
+const SITE_URL = Deno.env.get("SITE_URL");
 
-const ALLOWED_HEADERS = "authorization, x-client-info, apikey, content-type";
-const ALLOWED_METHODS = "POST, OPTIONS";
+const supabase = createClient(
+  SUPABASE_URL,
+  SUPABASE_SERVICE_ROLE_KEY,
+  {
+    auth: {
+      autoRefreshToken: false,
+      persistSession: false,
+    },
+  },
+);
 
-function corsOrigin(req: Request): string {
-  const origin = req.headers.get("Origin");
-  if (!origin) return SITE_URL || "*";
-  if (origin.startsWith("http://localhost:") || origin.startsWith("http://127.0.0.1:")) return origin;
-  return SITE_URL || "*";
-}
+const corsHeaders = {
+  "Access-Control-Allow-Headers":
+    "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Vary": "Origin",
+};
 
-function corsHeaders(req: Request): Record<string, string> {
-  return {
-    "Access-Control-Allow-Origin": corsOrigin(req),
-    "Access-Control-Allow-Headers": ALLOWED_HEADERS,
-    "Access-Control-Allow-Methods": ALLOWED_METHODS,
-    "Vary": "Origin",
-  };
-}
+const TICKET_MAP: Record<string, number> = {
+  "Zonal Manager": 2640,
+  "Teens Church Pastor": 2641,
+  "Teens Church Coordinator": 2642,
+  "TeeVo Club President": 2643,
+  "Royalties Fellowship Leader": 2644,
+  "Cell Leader": 2645,
+  "Nominated Delegates & Others": 2646,
+  "Group Pastor": 2670,
+  "Youth Church Pastor": 2671,
+  "Youth Church Coordinator": 2672,
+  "Loveworld Graduate Network Coordinator/Leader": 2673,
+  "Inner City Missions for Youth Coordinator/Leader": 2674,
+  "International Delegate TeeVo Club President": 2675,
+  "TeeVo Club Leader/Executive": 2676,
+  "International Delegate TeeVo Club Leader/Executive": 2677,
+  "International Delegate Royalties Fellowship Leader": 2678,
+  "International Delegate Cell Leader": 2679,
+  "International Delegate Nominee": 2680,
+};
 
-function json(body: unknown, status = 200, req?: Request): Response {
+type Registration = {
+  id: string;
+  first_name: string;
+  surname: string;
+  title: string | null;
+  country: string | null;
+  kingschat_username: string | null;
+  designation: string | null;
+  zone_id: string;
+  payment_status: string;
+  kingspass_status: string;
+  kingspass_ticket_category: string | null;
+  kingspass_ticket_id: string | null;
+  kingspass_colour_scheme: unknown;
+  kingspass_eligible: boolean;
+  zones?: {
+    name: string;
+  } | null;
+};
+
+type NotificationRecord = {
+  id: string;
+  registration_id: string;
+  ticket_id: string | null;
+  kcusername: string;
+  status: string;
+  attempt_number: number;
+};
+
+function jsonResponse(
+  body: unknown,
+  status = 200,
+  origin?: string | null,
+) {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { ...corsHeaders(req ?? new Request("http://localhost")), "Content-Type": "application/json" },
+    headers: {
+      ...corsHeaders,
+      "Content-Type": "application/json",
+      ...(origin ? { "Access-Control-Allow-Origin": origin } : {}),
+    },
   });
+}
+
+function buildColourMessage(
+  designation: string,
+  colourScheme: unknown,
+) {
+  const colours = Array.isArray(colourScheme)
+    ? colourScheme.filter((item) => typeof item === "string")
+    : typeof colourScheme === "string"
+    ? [colourScheme]
+    : [];
+
+  const colourText = colours.length
+    ? colours.join(", ")
+    : "your assigned colour category";
+
+  return [
+    "INTERNATIONAL TEENS/YOUTH PASTORS AND LEADERS CONFERENCE 2027",
+    "",
+    "Dear Delegate,",
+    "",
+    "Your King's Pass registration has been processed successfully.",
+    "",
+    `Designation: ${designation}`,
+    `Assigned Colour Scheme: ${colourText}`,
+    "",
+    "Please retain this notification as a reference for your conference registration and assigned colour category.",
+    "",
+    "We look forward to welcoming you to ITYPLC 2027.",
+    "",
+    "Thank you.",
+  ].join("\n");
 }
 
 async function kingspassRequest(
-  path: string,
-  method: "GET" | "POST",
-  body?: unknown,
-  token?: string,
-): Promise<{ ok: boolean; status: number; data?: unknown; error?: string }> {
-  try {
-    const headers: Record<string, string> = { "Content-Type": "application/json" };
-    if (token) headers["X-EVENT-TOKEN"] = token;
-
-    const res = await fetch(`${KINGSPASS_BASE}${path}`, {
-      method,
-      headers,
-      ...(body ? { body: JSON.stringify(body) } : {}),
-    });
-
-    let data: unknown;
-    try { data = await res.json() } catch { data = await res.text() }
-
-    return { ok: res.ok, status: res.status, data, ...(!res.ok ? { error: JSON.stringify(data) } : {}) };
-  } catch (err) {
-    return { ok: false, status: 0, error: err instanceof Error ? err.message : "Network error" };
-  }
-}
-
-Deno.serve(async (req: Request) => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders(req) });
-  if (req.method !== "POST") return json({ error: "Method not allowed." }, 405, req);
-
-  if (!EVENT_TOKEN) return json({ error: "Server misconfigured: KINGSPASS_EVENT_TOKEN not set." }, 500, req);
-
-  const auth = req.headers.get("Authorization")?.replace(/^Bearer\s+/i, "") ?? "";
-  const url = Deno.env.get("SUPABASE_URL");
-  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  if (!url || !serviceKey) return json({ error: "Server misconfigured." }, 500, req);
-  if (!auth) return json({ error: "Authentication required." }, 401, req);
-
-  const admin = createClient(url, serviceKey, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
-
-  const { data: userData, error: userErr } = await admin.auth.getUser(auth);
-  if (userErr || !userData?.user) return json({ error: "Unauthorized." }, 401, req);
-
-  const { data: profile } = await admin
-    .from("user_profiles")
-    .select("role")
-    .eq("id", userData.user.id)
-    .maybeSingle();
-
-  if (!profile || profile.role !== "hq_admin") return json({ error: "Forbidden: HQ admin required." }, 403, req);
-
-  const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
-  const registrationIds: string[] = Array.isArray(body.registrationIds)
-    ? body.registrationIds.filter((id: unknown) => typeof id === "string")
-    : [];
-  const sendAll = body.sendAll === true;
-
-  if (registrationIds.length === 0 && !sendAll) return json({ error: "No delegates selected." }, 400, req);
-
-  let query = admin
-    .from("registrations")
-    .select("id, first_name, surname, kingschat_username, designation, zone_id, kingspass_ticket_category, kingspass_ticket_id, kingspass_colour_scheme, kingspass_eligible")
-    .eq("payment_status", "paid")
-    .not("kingschat_username", "is", null)
-    .neq("kingschat_username", "");
-
-  if (!sendAll && registrationIds.length > 0) query = query.in("id", registrationIds);
-
-  const { data: delegates, error: delegatesErr } = await query;
-  if (delegatesErr) return json({ error: "Could not load delegates." }, 500, req);
-  if (!delegates || delegates.length === 0) return json({ ok: true, total: 0, accepted: 0, failed: 0, unmapped: 0, results: [] }, 200, req);
-
-  const now = new Date().toISOString();
-
-  // Insert pending notification records
-  const notificationRows = delegates.map((d) => ({
-    registration_id: d.id,
-    kcusername: ((d.kingschat_username as string | null) ?? "").trim(),
-    message: "",
-    status: "pending" as const,
-    attempt_number: 1,
-    created_at: now,
-    updated_at: now,
-  }));
-
-  const { data: insertedNotifications, error: insertErr } = await admin
-    .from("kings_chat_notifications")
-    .insert(notificationRows)
-    .select("id, registration_id");
-
-  if (insertErr) {
-    return json({ error: `Could not create notification records: ${insertErr.message}` }, 500, req);
-  }
-
-  const notifByReg = new Map(
-    (insertedNotifications ?? []).map((n: { id: string; registration_id: string }) => [n.registration_id, n.id]),
+  endpoint: string,
+  body: Record<string, unknown>,
+) {
+  const response = await fetch(
+    `${KINGSPASS_BASE_URL}${endpoint}`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-EVENT-TOKEN": KINGSPASS_EVENT_TOKEN,
+        "Accept": "application/json",
+      },
+      body: JSON.stringify(body),
+    },
   );
 
-  const results: Array<{ registration_id: string; status: string; error?: string }> = [];
-  const unmapped: string[] = [];
+  const responseText = await response.text();
 
-  for (const d of delegates) {
-    const regId = d.id as string;
-    const kcTrimmed = ((d.kingschat_username as string | null) ?? "").trim();
-    const ticketId = (d.kingspass_ticket_id as string | null) ?? null;
-    const colourScheme = Array.isArray(d.kingspass_colour_scheme) ? (d.kingspass_colour_scheme as string[]) : [];
-    const ticketCategory = (d.kingspass_ticket_category as string | null) ?? null;
-    const notifId = notifByReg.get(regId);
+  let data: unknown;
 
-    if (!kcTrimmed || !ticketId || !ticketCategory || colourScheme.length === 0) {
-      unmapped.push(regId);
-      if (notifId) {
-        await admin.from("kings_chat_notifications").update({
-          status: "failed",
-          error_message: "No King's Pass ticket category, ticket ID or colour scheme assigned.",
-          error_code: "NO_MAPPING",
-          updated_at: now,
-        }).eq("id", notifId);
-      }
-      results.push({ registration_id: regId, status: "failed", error: "No mapping" });
-      continue;
-    }
-
-    const colourText = colourScheme.length === 1
-      ? colourScheme[0]
-      : colourScheme.slice(0, -1).join(", ") + " and " + colourScheme[colourScheme.length - 1];
-
-    const message = `Hello ${d.first_name} ${d.surname},\n\nYour ITYPLC 2027 delegate identification details are ready.\n\nDesignation: ${ticketCategory}\nAssigned Colour Scheme: ${colourText}\n\nPlease take note of your assigned colour scheme, as it determines your delegate identification and access arrangements during the programme.\n\nThank you.\n\nITYPLC 2027 Organising Team.`;
-
-    if (notifId) {
-      await admin.from("kings_chat_notifications").update({ status: "sending", updated_at: now }).eq("id", notifId);
-    }
-
-    const notifResult = await kingspassRequest("/api/public/notifications", "POST", { message, ticket_id: ticketId }, EVENT_TOKEN);
-
-    if (notifResult.ok) {
-      if (notifId) {
-        await admin.from("kings_chat_notifications").update({
-          status: "accepted",
-          message,
-          ticket_id: ticketId,
-          api_response: notifResult.data,
-          updated_at: now,
-          sent_at: now,
-        }).eq("id", notifId);
-      }
-      results.push({ registration_id: regId, status: "accepted" });
-    } else {
-      const errMsg = typeof notifResult.error === "string" ? notifResult.error : String(notifResult.error);
-      if (notifId) {
-        await admin.from("kings_chat_notifications").update({
-          status: "failed",
-          message,
-          ticket_id: ticketId,
-          error_message: errMsg,
-          error_code: String(notifResult.status),
-          api_response: notifResult.data,
-          updated_at: now,
-        }).eq("id", notifId);
-      }
-      results.push({ registration_id: regId, status: "failed", error: errMsg });
-    }
+  try {
+    data = responseText ? JSON.parse(responseText) : {};
+  } catch {
+    data = { raw_response: responseText };
   }
 
-  const accepted = results.filter((r) => r.status === "accepted").length;
-  const failed = results.filter((r) => r.status === "failed").length;
+  return {
+    ok: response.ok,
+    status: response.status,
+    data,
+  };
+}
 
-  return json({ ok: true, total: delegates.length, accepted, failed, unmapped: unmapped.length, results }, 200, req);
+function isSuccessfulApiResponse(result: {
+  ok: boolean;
+  data: unknown;
+}) {
+  if (!result.ok) return false;
+
+  if (
+    result.data &&
+    typeof result.data === "object" &&
+    "success" in result.data
+  ) {
+    return (result.data as { success: unknown }).success === true;
+  }
+
+  return true;
+}
+
+Deno.serve(async (req) => {
+  const origin = req.headers.get("origin");
+
+  const isAllowedOrigin = !SITE_URL || !origin || origin === SITE_URL || /^https?:\/\/localhost(:\d+)?$/.test(origin);
+
+  if (req.method === "OPTIONS") {
+    if (!isAllowedOrigin) {
+      return new Response("Forbidden origin", { status: 403 });
+    }
+
+    return new Response("ok", {
+      headers: {
+        ...corsHeaders,
+        ...(origin ? { "Access-Control-Allow-Origin": origin } : {}),
+      },
+    });
+  }
+
+  if (req.method !== "POST") {
+    return jsonResponse(
+      { success: false, message: "Method not allowed." },
+      405,
+      origin,
+    );
+  }
+
+  if (!isAllowedOrigin) {
+    return jsonResponse(
+      { success: false, message: "Origin not allowed." },
+      403,
+      origin,
+    );
+  }
+
+  if (
+    !SUPABASE_URL ||
+    !SUPABASE_SERVICE_ROLE_KEY ||
+    !KINGSPASS_EVENT_TOKEN
+  ) {
+    return jsonResponse(
+      { success: false, message: "Required server configuration is missing." },
+      500,
+      origin,
+    );
+  }
+
+  try {
+    const authorization = req.headers.get("Authorization");
+
+    if (!authorization) {
+      return jsonResponse(
+        { success: false, message: "Authentication required." },
+        401,
+        origin,
+      );
+    }
+
+    const userClient = createClient(
+      SUPABASE_URL,
+      Deno.env.get("SUPABASE_ANON_KEY") || "",
+      {
+        global: {
+          headers: { Authorization: authorization },
+        },
+        auth: {
+          autoRefreshToken: false,
+          persistSession: false,
+        },
+      },
+    );
+
+    const {
+      data: { user },
+      error: authError,
+    } = await userClient.auth.getUser();
+
+    if (authError || !user) {
+      return jsonResponse(
+        { success: false, message: "Invalid or expired session." },
+        401,
+        origin,
+      );
+    }
+
+    const { data: profile, error: profileError } = await supabase
+      .from("user_profiles")
+      .select("role")
+      .eq("id", user.id)
+      .single();
+
+    if (
+      profileError ||
+      profile?.role !== "hq_admin"
+    ) {
+      return jsonResponse(
+        { success: false, message: "HQ administrator access required." },
+        403,
+        origin,
+      );
+    }
+
+    const requestBody = await req.json();
+
+    const registrationIds: string[] = Array.isArray(
+      requestBody.registrationIds,
+    )
+      ? [...new Set(
+          requestBody.registrationIds.filter(
+            (id: unknown) =>
+              typeof id === "string" &&
+              id.trim().length > 0,
+          ),
+        )]
+      : [];
+
+    if (!registrationIds.length) {
+      return jsonResponse(
+        {
+          success: false,
+          message: "Provide at least one registration ID.",
+        },
+        400,
+        origin,
+      );
+    }
+
+    const { data: registrations, error: registrationError } =
+      await supabase
+        .from("registrations")
+        .select(`
+          id,
+          first_name,
+          surname,
+          title,
+          country,
+          kingschat_username,
+          designation,
+          zone_id,
+          payment_status,
+          kingspass_status,
+          kingspass_ticket_category,
+          kingspass_ticket_id,
+          kingspass_colour_scheme,
+          kingspass_eligible,
+          zones:zone_id (
+            name
+          )
+        `)
+        .in("id", registrationIds)
+        .eq("payment_status", "paid")
+        .eq("kingspass_eligible", true);
+
+    if (registrationError) {
+      throw new Error(
+        `Could not load registrations: ${registrationError.message}`,
+      );
+    }
+
+    const selected = (registrations || []) as Registration[];
+
+    if (!selected.length) {
+      return jsonResponse(
+        {
+          success: true,
+          total: 0,
+          message: "No selected registrations are both paid and King's Pass eligible.",
+          results: [],
+        },
+        200,
+        origin,
+      );
+    }
+
+    const results: Record<string, unknown>[] = [];
+    const notificationGroups = new Map<
+      string,
+      {
+        ticketId: number;
+        message: string;
+        registrationIds: string[];
+        usernames: string[];
+      }
+    >();
+
+    let registered = 0;
+    let failed = 0;
+    let skipped = 0;
+
+    for (const registration of selected) {
+      const username = registration.kingschat_username?.trim();
+      const category = registration.kingspass_ticket_category?.trim();
+      const ticketId = category ? TICKET_MAP[category] : undefined;
+
+      if (
+        !username ||
+        !category ||
+        !ticketId ||
+        !registration.first_name ||
+        !registration.surname ||
+        !registration.zones?.name
+      ) {
+        skipped++;
+
+        results.push({
+          registration_id: registration.id,
+          username: username || null,
+          status: "skipped",
+          reason: "Missing username, designation, ticket mapping, or zone name.",
+        });
+
+        continue;
+      }
+
+      const { data: previousRecords, error: historyError } =
+        await supabase
+          .from("kings_chat_notifications")
+          .select("id, registration_id, ticket_id, kcusername, status, attempt_number")
+          .eq("registration_id", registration.id)
+          .order("created_at", { ascending: false })
+          .limit(1);
+
+      if (historyError) {
+        throw new Error(
+          `Could not check notification history for ${username}: ${historyError.message}`,
+        );
+      }
+
+      const previous = previousRecords?.[0] as
+        | NotificationRecord
+        | undefined;
+
+      if (
+        previous &&
+        ["accepted", "delivered", "sending", "pending", "unknown"].includes(
+          previous.status,
+        )
+      ) {
+        skipped++;
+
+        results.push({
+          registration_id: registration.id,
+          username,
+          status: "skipped",
+          reason: `Previous attempt is ${previous.status}.`,
+        });
+
+        continue;
+      }
+
+      const { data: history, error: insertError } = await supabase
+        .from("kings_chat_notifications")
+        .insert({
+          registration_id: registration.id,
+          ticket_id: String(ticketId),
+          kcusername: username,
+          message: buildColourMessage(
+            category,
+            registration.kingspass_colour_scheme,
+          ),
+          status: "pending",
+          attempt_number: (previous?.attempt_number || 0) + 1,
+        })
+        .select("id")
+        .single();
+
+      if (insertError || !history) {
+        throw new Error(
+          `Could not create notification history for ${username}: ${insertError?.message || "Unknown error"}`,
+        );
+      }
+
+      try {
+        const attendeeResult = await kingspassRequest(
+          "/api/public/attendeewithkcusername",
+          {
+            title: registration.title || "",
+            firstname: registration.first_name,
+            lastname: registration.surname,
+            kcusername: username,
+            country: registration.country || "",
+            zone: registration.zones.name,
+            church: "",
+            ticket_id: ticketId,
+          },
+        );
+
+        if (!isSuccessfulApiResponse(attendeeResult)) {
+          await supabase
+            .from("kings_chat_notifications")
+            .update({
+              status: attendeeResult.status >= 500 ? "unknown" : "failed",
+              error_message: "King's Pass attendee registration was not confirmed.",
+              error_code: String(attendeeResult.status),
+              api_response: attendeeResult.data,
+              updated_at: new Date().toISOString(),
+            })
+            .eq("id", history.id);
+
+          failed++;
+
+          results.push({
+            registration_id: registration.id,
+            username,
+            status: "failed",
+            stage: "attendee_registration",
+            response: attendeeResult.data,
+          });
+
+          continue;
+        }
+
+        registered++;
+
+        const groupKey = String(ticketId);
+        const existingGroup = notificationGroups.get(groupKey);
+
+        if (existingGroup) {
+          existingGroup.registrationIds.push(registration.id);
+          existingGroup.usernames.push(username);
+        } else {
+          notificationGroups.set(groupKey, {
+            ticketId,
+            message: buildColourMessage(
+              category,
+              registration.kingspass_colour_scheme,
+            ),
+            registrationIds: [registration.id],
+            usernames: [username],
+          });
+        }
+
+        await supabase
+          .from("kings_chat_notifications")
+          .update({
+            status: "attendee_registered",
+            api_response: attendeeResult.data,
+            updated_at: new Date().toISOString(),
+          })
+          .eq("id", history.id);
+
+        results.push({
+          registration_id: registration.id,
+          username,
+          ticket_id: ticketId,
+          status: "attendee_registered",
+        });
+      } catch (error) {
+        const message = error instanceof Error
+          ? error.message
+          : "Unknown request error";
+
+        await supabase
+          .from("kings_chat_notifications")
+          .update({
+            status: "unknown",
+            error_message: message,
+            updated_at: new Date().toISOString(),
+          })
+          .eq("id", history.id);
+
+        failed++;
+
+        results.push({
+          registration_id: registration.id,
+          username,
+          status: "unknown",
+          stage: "attendee_registration",
+          error: message,
+        });
+      }
+    }
+
+    let notificationsAccepted = 0;
+    let notificationFailures = 0;
+
+    for (const group of notificationGroups.values()) {
+      const linkedRecords = await supabase
+        .from("kings_chat_notifications")
+        .select("id, registration_id")
+        .in("registration_id", group.registrationIds)
+        .eq("status", "attendee_registered");
+
+      if (linkedRecords.error) {
+        notificationFailures += group.registrationIds.length;
+        continue;
+      }
+
+      try {
+        const notificationResult = await kingspassRequest(
+          "/api/public/notifications",
+          {
+            message: group.message,
+            ticket_id: group.ticketId,
+          },
+        );
+
+        const accepted = isSuccessfulApiResponse(notificationResult);
+
+        if (accepted) {
+          notificationsAccepted += group.registrationIds.length;
+
+          await supabase
+            .from("kings_chat_notifications")
+            .update({
+              status: "accepted",
+              sent_at: new Date().toISOString(),
+              api_response: notificationResult.data,
+              error_message: null,
+              error_code: null,
+              updated_at: new Date().toISOString(),
+            })
+            .in(
+              "id",
+              (linkedRecords.data || []).map((record) => record.id),
+            );
+        } else {
+          notificationFailures += group.registrationIds.length;
+
+          await supabase
+            .from("kings_chat_notifications")
+            .update({
+              status: notificationResult.status >= 500
+                ? "unknown"
+                : "failed",
+              error_message: "King's Pass did not confirm notification acceptance.",
+              error_code: String(notificationResult.status),
+              api_response: notificationResult.data,
+              updated_at: new Date().toISOString(),
+            })
+            .in(
+              "id",
+              (linkedRecords.data || []).map((record) => record.id),
+            );
+        }
+      } catch (error) {
+        notificationFailures += group.registrationIds.length;
+
+        await supabase
+          .from("kings_chat_notifications")
+          .update({
+            status: "unknown",
+            error_message: error instanceof Error
+              ? error.message
+              : "Notification request outcome is unknown.",
+            updated_at: new Date().toISOString(),
+          })
+          .in(
+            "id",
+            (linkedRecords.data || []).map((record) => record.id),
+          );
+      }
+    }
+
+    return jsonResponse(
+      {
+        success: true,
+        total: selected.length,
+        registered,
+        failed,
+        skipped,
+        custom_notifications_accepted: notificationsAccepted,
+        custom_notification_failures: notificationFailures,
+        results,
+        message:
+          "Processing completed. Accepted means King's Pass accepted the API request; it does not independently confirm delivery to a delegate's device.",
+      },
+      200,
+      origin,
+    );
+  } catch (error) {
+    console.error("King's Pass processing error:", error);
+
+    return jsonResponse(
+      {
+        success: false,
+        message: error instanceof Error
+          ? error.message
+          : "An unexpected error occurred.",
+      },
+      500,
+      origin,
+    );
+  }
 });
