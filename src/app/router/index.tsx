@@ -25,6 +25,7 @@ import GalleryPage from '@/pages/public/GalleryPage'
 import ZoneAddDelegatePage from '@/pages/zone/ZoneAddDelegatePage'
 import TicketPage from '@/pages/public/TicketPage'
 import KingsPassPage from '@/pages/admin/KingsPassPage'
+import KingsChatNotificationsPage from '@/pages/admin/KingsChatNotificationsPage'
 import DelegateTargetsPage from '@/pages/admin/DelegateTargetsPage'
 
 // Private areas sit behind RequireRole (a UX guard; Row Level Security is the
@@ -58,8 +59,9 @@ export const router = createBrowserRouter([
       { path: 'delegates', element: <ParticipantsPage /> },
       { path: 'zones', element: <ZonesPage /> },
       { path: 'payments', element: <PaymentsPage /> },
-      { path: 'imports', element: <ImportsExportsPage /> },
-      { path: 'exports', element: <ImportsExportsPage /> },
+      { path: 'kings-chat-notifications', element: <KingsChatNotificationsPage /> },
+      { path: 'imports', element: <Navigate to='/admin/kings-chat-notifications' replace /> },
+      { path: 'exports', element: <Navigate to='/admin/kings-chat-notifications' replace /> },
       { path: 'kingspass', element: <KingsPassPage /> },
       { path: 'tools-pass', element: <Navigate to='/admin/kingspass' replace /> },
       { path: 'delegate-targets', element: <DelegateTargetsPage /> },

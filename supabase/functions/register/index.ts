@@ -753,6 +753,9 @@ Deno.serve(async (req: Request) => {
     return respond({ error: "insert_failed" }, 500);
   }
 
+  // Auto-classify King's Pass ticket category and colour scheme based on zone + designation.
+  await admin.rpc('classify_kingspass_registration', { p_registration_id: inserted.id });
+
   // Confirmation email (best-effort) + handbook access token.
   const handbookToken = await issueHandbookToken(inserted.id);
 

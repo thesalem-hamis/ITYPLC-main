@@ -24,7 +24,7 @@
 //       <PortalSidebar
 //         tone="blue"
 //         title="ITYPLC HQ"
-//         subtitle="HQ administration"
+//         subtitle="HQ portal"
 //         ariaLabel="HQ administration"
 //         items={navItems}
 //       />
@@ -36,7 +36,7 @@
 //   )
 // }
 
-import { CreditCard, FileInput, KeyRound, LayoutDashboard, MapPinned, Target, Users } from 'lucide-react'
+import { CreditCard, KeyRound, LayoutDashboard, Mail, MapPinned, Target, Users } from 'lucide-react'
 
 import { paths } from '@/app/router/paths'
 import type { PortalNavGroup } from '@/components/shared/portalNav'
@@ -61,7 +61,7 @@ const groups: PortalNavGroup[] = [
   {
     label: 'Data',
     items: [
-      { to: paths.admin.imports, label: 'Imports & Exports', icon: FileInput },
+      { to: paths.admin.kingsChatNotifications, label: "King's Chat Notifications", icon: Mail },
       { to: paths.admin.kingspass, label: 'Kings Pass', shortLabel: 'Kings Pass', icon: KeyRound },
     ],
   },
@@ -74,7 +74,7 @@ export function AdminLayout() {
     <PortalShell
       tone="blue"
       title="ITYPLC HQ"
-      subtitle="HQ administration"
+      subtitle="HQ portal"
       home={{ label: 'HQ', to: paths.admin.root }}
       groups={groups}
     />

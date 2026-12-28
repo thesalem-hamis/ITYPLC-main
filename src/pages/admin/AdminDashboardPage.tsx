@@ -11,6 +11,7 @@ import { TopZonesPanel } from '@/features/dashboard/hq/TopZonesPanel'
 import { TrendChart } from '@/features/dashboard/hq/TrendChart'
 import { ZoneAllocationPanel } from '@/features/dashboard/hq/ZoneAllocationPanel'
 import { useAuth } from '@/lib/auth-context'
+import { supabase } from '@/lib/supabase'
 import { fetchZoneAnalytics } from '@/features/zones/api'
 
 const formatDay = (date: Date, withYear = false) =>
@@ -28,13 +29,24 @@ export default function AdminDashboardPage() {
     staleTime: 30_000,
     refetchInterval: 60_000,
   })
-  const allocations = useQuery({ queryKey: ['zone-allocations'], queryFn: fetchZoneAllocations })
+  const allocations = useQuery({ queryKey: ['zone-allocations'], queryFn: fetchZoneAllocations, staleTime: 0, refetchInterval: 30_000, refetchOnWindowFocus: true })
+  const espeesTotal = useQuery({
+    queryKey: ['espees-total-confirmed'],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('payment_submissions')
+        .select('amount_received')
+        .eq('status', 'confirmed')
+      if (error) throw error
+      return (data ?? []).reduce((sum, row) => sum + Number(row.amount_received), 0)
+    },
+    staleTime: 0,
+    refetchInterval: 30_000,
+    refetchOnWindowFocus: true,
+  })
   const analytics = useQuery({ queryKey: ['zone-analytics'], queryFn: fetchZoneAnalytics })
 
-  const espeesPaid = useMemo(
-    () => (allocations.data ? allocations.data.reduce((sum, zone) => sum + Number(zone.confirmed_amount), 0) : undefined),
-    [allocations.data],
-  )
+  const espeesPaid = espeesTotal.data ?? (allocations.data ? allocations.data.reduce((sum, zone) => sum + Number(zone.confirmed_amount), 0) : undefined)
 
   const range = useMemo(() => {
     const end = new Date()
