@@ -214,7 +214,7 @@ Deno.serve(async (req: Request) => {
   }
 
   const { data: delegates, error: delegatesErr } = await query;
-  if (delegatesErr) return json({ error: "Could not load delegates." }, 500, req);
+  if (delegatesErr) return json({ error: `Could not load delegates: ${delegatesErr.message}`, details: delegatesErr }, 500, req);
   if (!delegates || delegates.length === 0) return json({ ok: true, total: 0, sent: 0, failed: 0, results: [] }, 200, req);
 
   let sent = 0;

@@ -5,6 +5,11 @@ export interface ReminderResult {
   total: number
   sent: number
   failed: number
+  results?: Array<{
+    registration_id: string
+    status: string
+    error?: string
+  }>
 }
 
 export async function sendKingsPassReminder(registrationIds: string[]): Promise<ReminderResult> {

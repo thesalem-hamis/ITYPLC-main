@@ -173,6 +173,7 @@ export default function KingsChatNotificationsPage() {
       reason: string | null
     }>
   } | null>(null)
+  const [retrying, setRetrying] = useState<Set<string>>(new Set())
 
   // ------------------------------------------------------------
   // PAID AND KING'S PASS-ELIGIBLE DELEGATES
@@ -655,15 +656,81 @@ export default function KingsChatNotificationsPage() {
 
       await refreshData()
     } catch (err) {
+      let errorMessage = err instanceof Error ? err.message : "Could not submit the King's Pass request."
+
+      // Try to extract a detailed error message from the edge function response
+      const context = (err as { context?: Response }).context
+      if (context && typeof context.json === 'function') {
+        try {
+          const payload = (await context.json()) as {
+            message?: string
+            error?: string
+            details?: string
+            results?: Array<{
+              registration_id: string
+              first_name: string
+              surname: string
+              designation: string | null
+              zone_name: string | null
+              username: string | null
+              status: string
+              ticket_id: number | null
+              reason: string | null
+            }>
+          }
+          if (payload?.message || payload?.error || payload?.details) {
+            errorMessage = payload.message || payload.error || payload.details || errorMessage
+          }
+
+          // If the error response includes delegate-level results, show them
+          if (payload?.results && Array.isArray(payload.results)) {
+            const failedCount = payload.results.filter(
+              (r) => r.status === 'failed' || r.status === 'unknown',
+            ).length
+            if (failedCount > 0) {
+              setLastSubmission({
+                registered: 0,
+                failed: failedCount,
+                skipped: payload.results.filter((r) => r.status === 'skipped').length,
+                results: payload.results.map((r) => ({
+                  registration_id: r.registration_id,
+                  first_name: r.first_name ?? '',
+                  surname: r.surname ?? '',
+                  designation: r.designation ?? null,
+                  zone_name: r.zone_name ?? null,
+                  username: r.username ?? null,
+                  status: r.status ?? 'unknown',
+                  ticket_id: r.ticket_id ?? null,
+                  reason: r.reason ?? null,
+                })),
+              })
+            }
+          }
+        } catch {
+          // ignore body parse failures
+        }
+      }
+
       setNotice({
-        text:
-          err instanceof Error
-            ? err.message
-            : "Could not submit the King's Pass request.",
+        text: errorMessage,
         bad: true,
       })
     } finally {
       setSending(false)
+    }
+  }
+
+  const retryFailedDelegate = async (registrationId: string) => {
+    if (sending) return
+    setRetrying((prev) => new Set(prev).add(registrationId))
+    try {
+      await submitInvitationRequest([registrationId])
+    } finally {
+      setRetrying((prev) => {
+        const next = new Set(prev)
+        next.delete(registrationId)
+        return next
+      })
     }
   }
 
@@ -1137,6 +1204,7 @@ export default function KingsChatNotificationsPage() {
                     <th className="px-4 py-3">King's Chat</th>
                     <th className="px-4 py-3 text-right">Ticket ID</th>
                     <th className="px-4 py-3">Error</th>
+                    <th className="px-4 py-3 text-right">Action</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
@@ -1164,13 +1232,28 @@ export default function KingsChatNotificationsPage() {
                       <td className="px-4 py-3 text-sm text-rose-600 truncate max-w-xs" title={r.reason ?? undefined}>
                         {r.reason || 'Unknown error'}
                       </td>
+                      <td className="px-4 py-3 text-right">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => void retryFailedDelegate(r.registration_id)}
+                          disabled={sending || retrying.has(r.registration_id)}
+                        >
+                          {retrying.has(r.registration_id) ? (
+                            <RefreshCw className="mr-1.5 size-3.5 animate-spin" />
+                          ) : (
+                            <RefreshCw className="mr-1.5 size-3.5" />
+                          )}
+                          Retry
+                        </Button>
+                      </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
 
-            <div className="mt-4">
+            <div className="mt-4 flex flex-wrap gap-2">
               <Button
                 variant="outline"
                 size="sm"
@@ -1183,6 +1266,19 @@ export default function KingsChatNotificationsPage() {
                 disabled={sending}
               >
                 Select all failed delegates
+              </Button>
+              <Button
+                size="sm"
+                onClick={() => {
+                  const failedIds = lastSubmission.results
+                    .filter((r) => r.status === 'failed' || r.status === 'unknown')
+                    .map((r) => r.registration_id)
+                  void submitInvitationRequest(failedIds)
+                }}
+                disabled={sending}
+              >
+                <RefreshCw className="mr-1.5 size-3.5" />
+                Retry all failed
               </Button>
             </div>
           </section>
