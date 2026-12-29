@@ -157,6 +157,22 @@ export default function KingsChatNotificationsPage() {
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [searchTerm, setSearchTerm] = useState('')
   const [isLive, setIsLive] = useState(false)
+  const [lastSubmission, setLastSubmission] = useState<{
+    registered: number
+    failed: number
+    skipped: number
+    results: Array<{
+      registration_id: string
+      first_name: string
+      surname: string
+      designation: string | null
+      zone_name: string | null
+      username: string | null
+      status: string
+      ticket_id: number | null
+      reason: string | null
+    }>
+  } | null>(null)
 
   // ------------------------------------------------------------
   // PAID AND KING'S PASS-ELIGIBLE DELEGATES
@@ -577,6 +593,7 @@ export default function KingsChatNotificationsPage() {
 
     setSending(true)
     setNotice(null)
+    setLastSubmission(null)
 
     try {
       const { data, error } = await supabase.functions.invoke(
@@ -594,9 +611,31 @@ export default function KingsChatNotificationsPage() {
 
       const result = parseSubmissionResult(data)
 
+      const failedResults = (data?.results || []).filter(
+        (r: any) => r.status === 'failed' || r.status === 'unknown',
+      )
+
+      setLastSubmission({
+        registered: result.registered,
+        failed: result.failed,
+        skipped: result.skipped,
+        results: (data?.results || []).map((r: any) => ({
+          registration_id: r.registration_id,
+          first_name: r.first_name ?? '',
+          surname: r.surname ?? '',
+          designation: r.designation ?? null,
+          zone_name: r.zone_name ?? null,
+          username: r.username ?? null,
+          status: r.status ?? 'unknown',
+          ticket_id: r.ticket_id ?? null,
+          reason: r.reason ?? null,
+        })),
+      })
+
       const hasFailures =
         result.failed > 0 ||
-        result.customNotificationFailures > 0
+        result.customNotificationFailures > 0 ||
+        failedResults.length > 0
 
       setNotice({
         text: [
@@ -1071,6 +1110,82 @@ export default function KingsChatNotificationsPage() {
 
             <p>{notice.text}</p>
           </div>
+        )}
+
+        {lastSubmission && lastSubmission.failed > 0 && (
+          <section className="border-t border-rose-200 bg-rose-50/40 p-5 sm:px-6 sm:py-6">
+            <div className="flex items-start gap-3 mb-4">
+              <AlertCircle className="mt-0.5 size-4 shrink-0 text-rose-600" />
+              <div>
+                <h3 className="font-semibold text-foreground">
+                  Failed delegates ({lastSubmission.failed})
+                </h3>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Review the errors below and correct the delegate details,
+                  then retry.
+                </p>
+              </div>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm divide-y divide-border">
+                <thead>
+                  <tr className="border-b border-border bg-muted/30 text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                    <th className="px-4 py-3">Delegate</th>
+                    <th className="px-4 py-3">Zone</th>
+                    <th className="px-4 py-3">Designation</th>
+                    <th className="px-4 py-3">King's Chat</th>
+                    <th className="px-4 py-3 text-right">Ticket ID</th>
+                    <th className="px-4 py-3">Error</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {lastSubmission.results
+                    .filter((r) => r.status === 'failed' || r.status === 'unknown')
+                    .map((r) => (
+                    <tr key={r.registration_id} className="hover:bg-rose-50">
+                      <td className="px-4 py-3">
+                        <p className="font-medium text-foreground">
+                          {r.first_name} {r.surname}
+                        </p>
+                      </td>
+                      <td className="px-4 py-3 text-muted-foreground">
+                        {r.zone_name || '—'}
+                      </td>
+                      <td className="px-4 py-3 text-muted-foreground">
+                        {r.designation || '—'}
+                      </td>
+                      <td className="px-4 py-3 font-mono text-xs">
+                        {r.username ? `@${r.username}` : '—'}
+                      </td>
+                      <td className="px-4 py-3 text-right font-mono text-xs text-muted-foreground">
+                        {r.ticket_id ?? '—'}
+                      </td>
+                      <td className="px-4 py-3 text-sm text-rose-600 truncate max-w-xs" title={r.reason ?? undefined}>
+                        {r.reason || 'Unknown error'}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="mt-4">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  const failedIds = lastSubmission.results
+                    .filter((r) => r.status === 'failed' || r.status === 'unknown')
+                    .map((r) => r.registration_id)
+                  setSelectedIds(new Set(failedIds))
+                }}
+                disabled={sending}
+              >
+                Select all failed delegates
+              </Button>
+            </div>
+          </section>
         )}
       </section>
 

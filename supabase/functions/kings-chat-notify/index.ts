@@ -363,187 +363,182 @@ Deno.serve(async (req) => {
     let skipped = 0;
 
     for (const registration of selected) {
-      const username = registration.kingschat_username?.trim();
-      const category = registration.kingspass_ticket_category?.trim();
-      const ticketId = category ? TICKET_MAP[category] : undefined;
-
-      if (
-        !username ||
-        !category ||
-        !ticketId ||
-        !registration.first_name ||
-        !registration.surname ||
-        !registration.zones?.name
-      ) {
-        skipped++;
-
-        results.push({
-          registration_id: registration.id,
-          username: username || null,
-          status: "skipped",
-          reason: "Missing username, designation, ticket mapping, or zone name.",
-        });
-
-        continue;
-      }
-
-      const { data: previousRecords, error: historyError } =
-        await supabase
-          .from("kings_chat_notifications")
-          .select("id, registration_id, ticket_id, kcusername, status, attempt_number")
-          .eq("registration_id", registration.id)
-          .order("created_at", { ascending: false })
-          .limit(1);
-
-      if (historyError) {
-        throw new Error(
-          `Could not check notification history for ${username}: ${historyError.message}`,
-        );
-      }
-
-      const previous = previousRecords?.[0] as
-        | NotificationRecord
-        | undefined;
-
-      if (
-        previous &&
-        ["accepted", "delivered", "sending", "pending", "unknown"].includes(
-          previous.status,
-        )
-      ) {
-        skipped++;
-
-        results.push({
-          registration_id: registration.id,
-          username,
-          status: "skipped",
-          reason: `Previous attempt is ${previous.status}.`,
-        });
-
-        continue;
-      }
-
-      const { data: history, error: insertError } = await supabase
-        .from("kings_chat_notifications")
-        .insert({
-          registration_id: registration.id,
-          ticket_id: String(ticketId),
-          kcusername: username,
-          message: buildColourMessage(
-            category,
-            registration.kingspass_colour_scheme,
-          ),
-          status: "pending",
-          attempt_number: (previous?.attempt_number || 0) + 1,
-        })
-        .select("id")
-        .single();
-
-      if (insertError || !history) {
-        throw new Error(
-          `Could not create notification history for ${username}: ${insertError?.message || "Unknown error"}`,
-        );
-      }
+      let username: string | null = null
+      let status: 'attendee_registered' | 'skipped' | 'failed' | 'unknown' = 'skipped'
+      let reason: string | null = null
+      let ticketIdValue: number | undefined
 
       try {
-        const attendeeResult = await kingspassRequest(
-          "/api/public/attendeewithkcusername",
-          {
-            title: registration.title || "",
-            firstname: registration.first_name,
-            lastname: registration.surname,
-            kcusername: username,
-            country: registration.country || "",
-            zone: registration.zones.name,
-            church: "",
-            ticket_id: ticketId,
-          },
-        );
+        username = registration.kingschat_username?.trim() || null
+        const category = registration.kingspass_ticket_category?.trim() || null
+        ticketIdValue = category ? TICKET_MAP[category] : undefined
 
-        if (!isSuccessfulApiResponse(attendeeResult)) {
-          await supabase
-            .from("kings_chat_notifications")
-            .update({
-              status: attendeeResult.status >= 500 ? "unknown" : "failed",
-              error_message: "King's Pass attendee registration was not confirmed.",
-              error_code: String(attendeeResult.status),
-              api_response: attendeeResult.data,
-              updated_at: new Date().toISOString(),
-            })
-            .eq("id", history.id);
-
-          failed++;
-
-          results.push({
-            registration_id: registration.id,
-            username,
-            status: "failed",
-            stage: "attendee_registration",
-            response: attendeeResult.data,
-          });
-
-          continue;
-        }
-
-        registered++;
-
-        const groupKey = String(ticketId);
-        const existingGroup = notificationGroups.get(groupKey);
-
-        if (existingGroup) {
-          existingGroup.registrationIds.push(registration.id);
-          existingGroup.usernames.push(username);
+        if (
+          !username ||
+          !category ||
+          !ticketIdValue ||
+          !registration.first_name ||
+          !registration.surname ||
+          !registration.zones?.name
+        ) {
+          skipped++
+          status = 'skipped'
+          reason = 'Missing username, designation, ticket mapping, or zone name.'
         } else {
-          notificationGroups.set(groupKey, {
-            ticketId,
-            message: buildColourMessage(
-              category,
-              registration.kingspass_colour_scheme,
-            ),
-            registrationIds: [registration.id],
-            usernames: [username],
-          });
+          const { data: previousRecords, error: historyError } =
+            await supabase
+              .from('kings_chat_notifications')
+              .select('id, registration_id, ticket_id, kcusername, status, attempt_number')
+              .eq('registration_id', registration.id)
+              .order('created_at', { ascending: false })
+              .limit(1)
+
+          if (historyError) {
+            skipped++
+            status = 'skipped'
+            reason = `History check failed: ${historyError.message}`
+          } else {
+            const previous = previousRecords?.[0] as
+              | NotificationRecord
+              | undefined
+
+            if (
+              previous &&
+              [
+                'accepted',
+                'delivered',
+                'sending',
+                'pending',
+                'unknown',
+              ].includes(previous.status)
+            ) {
+              skipped++
+              status = 'skipped'
+              reason = `Previous attempt is ${previous.status}.`
+            } else {
+              const { data: history, error: insertError } =
+                await supabase
+                  .from('kings_chat_notifications')
+                  .insert({
+                    registration_id: registration.id,
+                    ticket_id: String(ticketIdValue),
+                    kcusername: username,
+                    message: buildColourMessage(
+                      category,
+                      registration.kingspass_colour_scheme,
+                    ),
+                    status: 'pending',
+                    attempt_number: (previous?.attempt_number || 0) + 1,
+                  })
+                  .select('id')
+                  .single()
+
+              if (insertError || !history) {
+                skipped++
+                status = 'skipped'
+                reason = `Could not create notification history: ${insertError?.message || 'Unknown error'}`
+              } else {
+                try {
+                  const attendeeResult = await kingspassRequest(
+                    '/api/public/attendeewithkcusername',
+                    {
+                      title: registration.title || '',
+                      firstname: registration.first_name,
+                      lastname: registration.surname,
+                      kcusername: username,
+                      country: registration.country || '',
+                      zone: registration.zones.name,
+                      church: '',
+                      ticket_id: ticketIdValue,
+                    },
+                  )
+
+                  if (!isSuccessfulApiResponse(attendeeResult)) {
+                    await supabase
+                      .from('kings_chat_notifications')
+                      .update({
+                        status: attendeeResult.status >= 500 ? 'unknown' : 'failed',
+                        error_message: "King's Pass attendee registration was not confirmed.",
+                        error_code: String(attendeeResult.status),
+                        api_response: attendeeResult.data,
+                        updated_at: new Date().toISOString(),
+                      })
+                      .eq('id', history.id)
+
+                    failed++
+                    status = 'failed'
+                    reason = "King's Pass attendee registration was not confirmed."
+                  } else {
+                    registered++
+                    status = 'attendee_registered'
+                    reason = null
+
+                    const groupKey = String(ticketIdValue)
+                    const existingGroup = notificationGroups.get(groupKey)
+
+                    if (existingGroup) {
+                      existingGroup.registrationIds.push(registration.id)
+                      existingGroup.usernames.push(username!)
+                    } else {
+                      notificationGroups.set(groupKey, {
+                        ticketId: ticketIdValue,
+                        message: buildColourMessage(
+                          category,
+                          registration.kingspass_colour_scheme,
+                        ),
+                        registrationIds: [registration.id],
+                        usernames: [username!],
+                      })
+                    }
+
+                    await supabase
+                      .from('kings_chat_notifications')
+                      .update({
+                        status: 'attendee_registered',
+                        api_response: attendeeResult.data,
+                        updated_at: new Date().toISOString(),
+                      })
+                      .eq('id', history.id)
+                  }
+                } catch (error) {
+                  const message = error instanceof Error
+                    ? error.message
+                    : 'Unknown request error'
+
+                  await supabase
+                    .from('kings_chat_notifications')
+                    .update({
+                      status: 'unknown',
+                      error_message: message,
+                      updated_at: new Date().toISOString(),
+                    })
+                    .eq('id', history.id)
+
+                  failed++
+                  status = 'unknown'
+                  reason = message
+                }
+              }
+            }
+          }
         }
-
-        await supabase
-          .from("kings_chat_notifications")
-          .update({
-            status: "attendee_registered",
-            api_response: attendeeResult.data,
-            updated_at: new Date().toISOString(),
-          })
-          .eq("id", history.id);
-
-        results.push({
-          registration_id: registration.id,
-          username,
-          ticket_id: ticketId,
-          status: "attendee_registered",
-        });
       } catch (error) {
-        const message = error instanceof Error
-          ? error.message
-          : "Unknown request error";
-
-        await supabase
-          .from("kings_chat_notifications")
-          .update({
-            status: "unknown",
-            error_message: message,
-            updated_at: new Date().toISOString(),
-          })
-          .eq("id", history.id);
-
-        failed++;
-
-        results.push({
-          registration_id: registration.id,
-          username,
-          status: "unknown",
-          stage: "attendee_registration",
-          error: message,
-        });
+        skipped++
+        status = 'skipped'
+        reason = error instanceof Error ? error.message : 'Unexpected error'
       }
+
+      results.push({
+        registration_id: registration.id,
+        username,
+        status,
+        ticket_id: ticketIdValue,
+        reason,
+        first_name: registration.first_name,
+        surname: registration.surname,
+        designation: registration.designation,
+        zone_name: registration.zones?.name || null,
+      })
     }
 
     let notificationsAccepted = 0;
