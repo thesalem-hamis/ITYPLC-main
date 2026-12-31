@@ -25,11 +25,17 @@ interface EditDelegateDialogProps {
     age_group: string | null
     country: string | null
   }
+  canEditDesignation?: boolean
   onRequestClose: () => void
   onSaved: () => void
 }
 
-export function EditDelegateDialog({ row, onRequestClose, onSaved }: EditDelegateDialogProps) {
+export function EditDelegateDialog({
+  row,
+  canEditDesignation = true,
+  onRequestClose,
+  onSaved,
+}: EditDelegateDialogProps) {
   const [draft, setDraft] = useState({
     first_name: row.first_name,
     surname: row.surname,
@@ -58,7 +64,7 @@ export function EditDelegateDialog({ row, onRequestClose, onSaved }: EditDelegat
           email: draft.email.trim() || null,
           phone: draft.phone.trim() || null,
           kingschat_username: draft.kingschat_username.trim().replace(/^@+/, '') || null,
-          designation: draft.designation.trim() || null,
+          designation: canEditDesignation ? (draft.designation.trim() || null) : null,
           title: draft.title.trim() || null,
           age_group: draft.age_group.trim() || null,
           country: draft.country.trim() || null,
@@ -202,44 +208,37 @@ export function EditDelegateDialog({ row, onRequestClose, onSaved }: EditDelegat
                 className="h-10"
               />
             </div>
-            <div className="flex flex-col gap-1.5">
-              <label className="text-xs font-medium text-muted-foreground" htmlFor="edit-designation">
-                Designation
-              </label>
-              <Select
-                value={draft.designation}
-                onValueChange={(value) => setDraft({ ...draft, designation: value as string })}
-              >
-                <SelectTrigger id="edit-designation" className="h-10">
-                  <SelectValue placeholder="Select designation" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="">None</SelectItem>
-                  {DESIGNATIONS.map((d) => (
-                    <SelectItem key={d} value={d}>
-                      {d}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
+            {canEditDesignation ? (
+              <div className="flex flex-col gap-1.5">
+                <label className="text-xs font-medium text-muted-foreground" htmlFor="edit-designation">
+                  Designation
+                </label>
+                <Select
+                  value={draft.designation}
+                  onValueChange={(value) => setDraft({ ...draft, designation: value as string })}
+                >
+                  <SelectTrigger id="edit-designation" className="h-10">
+                    <SelectValue placeholder="Select designation" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="">None</SelectItem>
+                    {DESIGNATIONS.map((d) => (
+                      <SelectItem key={d} value={d}>
+                        {d}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            ) : (
+              <div className="flex flex-col gap-1.5">
+                <label className="text-xs font-medium text-muted-foreground">Country</label>
+                <p className="flex h-10 items-center text-sm text-foreground">{row.country ?? '—'}</p>
+              </div>
+            )}
           </div>
 
           <div className="grid grid-cols-2 gap-4">
-            <div className="flex flex-col gap-1.5">
-
-              <label className="text-xs font-medium text-muted-foreground" htmlFor="edit-country">
-                Country
-              </label>
-              <Input
-                id="edit-country"
-                value={draft.country}
-                onChange={(e) => setDraft({ ...draft, country: e.target.value })}
-                placeholder="Enter country"
-                className="h-10"
-              />
-            </div>
-
             <div className="flex justify-end gap-2 pt-3">
               <Button
                 type="button"

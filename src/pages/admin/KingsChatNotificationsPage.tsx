@@ -30,6 +30,7 @@ type NotificationDelegate = {
   zone_id: string
   kingschat_username: string | null
   payment_status: string
+  country: string | null
   kingspass_ticket_category: string | null
   kingspass_ticket_id: string | null
   kingspass_colour_scheme: string[] | null
@@ -198,6 +199,7 @@ export default function KingsChatNotificationsPage() {
             'zone_id',
             'kingschat_username',
             'payment_status',
+            'country',
             'kingspass_ticket_category',
             'kingspass_ticket_id',
             'kingspass_colour_scheme',
@@ -1383,6 +1385,11 @@ export default function KingsChatNotificationsPage() {
                         {username ? (
                           <span className="font-mono text-xs text-foreground">
                             @{username}
+                            {delegate.country ? (
+                              <span className="ml-1.5 font-sans text-muted-foreground">
+                                ({delegate.country})
+                              </span>
+                            ) : null}
                           </span>
                         ) : (
                           <span className="inline-flex items-center gap-1.5 text-xs font-medium text-rose-600">
@@ -1763,6 +1770,7 @@ export default function KingsChatNotificationsPage() {
                         {delegate.designation || '—'}
                         {' · '}
                         @{normaliseUsername(delegate.kingschat_username)}
+                        {delegate.country ? ` · ${delegate.country}` : ''}
                       </p>
 
                       <p className="mt-1 text-xs text-muted-foreground">

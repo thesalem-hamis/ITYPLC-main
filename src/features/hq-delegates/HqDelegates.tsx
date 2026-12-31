@@ -30,6 +30,7 @@ import { reverseRegistrationPayment } from '@/features/allocations/api'
 import { COUNTS_QUERY_KEY } from '@/features/dashboard/api'
 import { DelegateDetails } from '@/features/delegates/DelegateDetails'
 import { DelegatePagination } from '@/features/delegates/DelegatePagination'
+import { EditDelegateDialog } from '@/features/delegates/EditDelegateDialog'
 import { fetchAllMatching } from '@/features/delegates/export'
 import { FilterSelect, popupClass, type Option } from '@/features/delegates/FilterSelect'
 import { formatDateTime } from '@/features/delegates/format'
@@ -116,6 +117,7 @@ export function HqDelegates() {
   )
 
   const [activeTab, setActiveTab] = useState<'delegates' | 'failed'>('delegates')
+  const [editDesignationRow, setEditDesignationRow] = useState<ParticipantRow | null>(null)
 
   const debouncedSearch = useDebouncedValue(search)
 
@@ -1055,6 +1057,7 @@ export function HqDelegates() {
                   onClearAll={() => setSelected(new Map())}
                   onOpen={open}
                   onReverse={askReverse}
+                  onEditDesignation={setEditDesignationRow}
                 />
               ) : null}
 
@@ -1148,6 +1151,18 @@ export function HqDelegates() {
           }
         }}
       />
+
+      {editDesignationRow ? (
+        <EditDelegateDialog
+          row={editDesignationRow}
+          canEditDesignation={true}
+          onRequestClose={() => setEditDesignationRow(null)}
+          onSaved={() => {
+            setEditDesignationRow(null)
+            void list.refetch()
+          }}
+        />
+      ) : null}
     </div>
   )
 }

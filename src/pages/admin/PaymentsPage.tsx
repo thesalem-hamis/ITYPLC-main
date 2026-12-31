@@ -64,8 +64,8 @@ export default function PaymentsPage() {
 
       <PaymentsStatStrip zones={zones.data?.size} approved={approved.data} pending={0} issued={issuedTotal} />
 
-      {notice ? <p role="status" className="rounded-2xl border border-emerald-600/20 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{notice}</p> : null}
-      {pageError ? <p role="alert" className="rounded-2xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive">{pageError}</p> : null}
+{notice ? <p role="status" className="rounded-2xl border border-emerald-600/20 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{notice}</p> : null}
+{pageError ? <p role="alert" className="rounded-2xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive">{pageError}</p> : null}
 
       <EmailRetryNotice zones={zones.data} onResult={(message, error) => { setNotice(message); setPageError(error) }} />
 

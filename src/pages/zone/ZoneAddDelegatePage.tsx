@@ -146,7 +146,7 @@ import { COUNTS_QUERY_KEY } from '@/features/dashboard/api'
 import { TEMPLATE_HEADERS, validateImportRow, type ImportRow } from '@/features/imports/validate'
 import { useAuth } from '@/lib/auth-context'
 import { supabase } from '@/lib/supabase'
-import { AGE_RANGES, DESIGNATIONS, TITLES } from '@/types/domain'
+import { AGE_RANGES, TITLES } from '@/types/domain'
 
 type Fields = Record<(typeof TEMPLATE_HEADERS)[number], string>
 
@@ -208,7 +208,7 @@ export default function ZoneAddDelegatePage() {
         first_name: row.first_name,
         surname: row.surname,
         kingschat_username: row.kingschat_username,
-        designation: row.designation,
+        designation: null,
         title: row.title,
         age_group: row.age_range,
         phone: row.phone,
@@ -307,19 +307,6 @@ export default function ZoneAddDelegatePage() {
                 </select>
               </SelectBox>
             </Field>
-            <Field label="Designation">
-              <SelectBox>
-                <select required className={`${inputClass} appearance-none pr-10`} value={fields.Designation} onChange={set('Designation')}>
-                  <option value="">Select designation</option>
-                  {DESIGNATIONS.map((option) => (
-                    <option key={option} value={option}>
-                      {option}
-                    </option>
-                  ))}
-                </select>
-              </SelectBox>
-            </Field>
-
             <Field label="Age range">
               <SelectBox>
                 <select required className={`${inputClass} appearance-none pr-10`} value={fields['Age Range']} onChange={set('Age Range')}>

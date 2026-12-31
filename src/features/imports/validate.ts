@@ -188,7 +188,7 @@ export interface ImportRow {
   first_name: string
   surname: string
   kingschat_username: string
-  designation: string
+  designation: string | null
   title: string
   age_range: string
   phone: string
@@ -265,8 +265,9 @@ function validateRow(get: (header: (typeof TEMPLATE_HEADERS)[number]) => string)
   if (!kingschat) errors.push('KingsChat Username is required')
   else if (!/^[^\s@]+$/.test(kingschat) || kingschat.length > 50) errors.push('KingsChat Username cannot contain spaces or an @ inside the name')
 
-  const designation = matchDesignation(get('Designation'))
-  if (!designation) errors.push(`Designation must be one of: ${DESIGNATIONS.map((d) => d.replace('/', ' or ')).join(', ')}`)
+  const designationRaw = get('Designation').trim()
+  const designation = designationRaw ? matchDesignation(designationRaw) : null
+  if (designationRaw && !designation) errors.push(`Designation must be one of: ${DESIGNATIONS.map((d) => d.replace('/', ' or ')).join(', ')}`)
 
   const title = matchOption(get('Title'), TITLES)
   if (!title) errors.push(`Title must be one of: ${TITLES.join(', ')}`)
@@ -283,7 +284,7 @@ function validateRow(get: (header: (typeof TEMPLATE_HEADERS)[number]) => string)
   if (!email) errors.push('Email is required')
   else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errors.push('Email must be a valid email address')
 
-  if (errors.length > 0 || !designation || !title || !ageRange || !email) return { errors, data: null }
+  if (errors.length > 0 || !title || !ageRange || !email) return { errors, data: null }
   return {
     errors,
     data: { first_name: firstName, surname, kingschat_username: kingschat, designation, title, age_range: ageRange, phone, email },
