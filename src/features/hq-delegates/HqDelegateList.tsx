@@ -18,6 +18,7 @@ interface ListProps {
   onClearAll: () => void
   onOpen: (row: ParticipantRow) => void
   onReverse: (row: ParticipantRow) => void
+  onEditDesignation?: (row: ParticipantRow) => void
 }
 
 const fullName = (row: ParticipantRow) => `${row.first_name} ${row.surname}`
@@ -35,7 +36,7 @@ function Identity({ row, onOpen }: { row: ParticipantRow; onOpen: () => void }) 
 }
 
 /** Table on wide containers, cards on narrow ones or when grid view is chosen. Adds the zone for HQ. */
-export function HqDelegateList({ rows, total, view, selected, activeId, onToggle, onSelectAll, onClearAll, onOpen, onReverse }: ListProps) {
+export function HqDelegateList({ rows, total, view, selected, activeId, onToggle, onSelectAll, onClearAll, onOpen, onReverse, onEditDesignation }: ListProps) {
   const count = rows.filter((row) => selected.has(row.id)).length
   const all = count === rows.length
   const allPagesSelected = selected.size === total && total > 0
@@ -51,7 +52,7 @@ export function HqDelegateList({ rows, total, view, selected, activeId, onToggle
               <div className="min-w-0 flex-1">
                 <Identity row={row} onOpen={() => onOpen(row)} />
               </div>
-              <HqRowActions row={row} onView={() => onOpen(row)} onReverse={() => onReverse(row)} />
+              <HqRowActions row={row} onView={() => onOpen(row)} onReverse={() => onReverse(row)} onEditDesignation={onEditDesignation ? () => onEditDesignation(row) : undefined} />
             </div>
             <p className="text-sm">
               {row.designation ?? '—'}
@@ -120,7 +121,7 @@ export function HqDelegateList({ rows, total, view, selected, activeId, onToggle
                     <span className="block text-xs text-muted-foreground">{formatTime(row.created_at)}</span>
                   </TableCell>
                   <TableCell className="pr-3 text-right">
-                    <HqRowActions row={row} onView={() => onOpen(row)} onReverse={() => onReverse(row)} />
+                    <HqRowActions row={row} onView={() => onOpen(row)} onReverse={() => onReverse(row)} onEditDesignation={onEditDesignation ? () => onEditDesignation(row) : undefined} />
                   </TableCell>
                 </TableRow>
               ))}

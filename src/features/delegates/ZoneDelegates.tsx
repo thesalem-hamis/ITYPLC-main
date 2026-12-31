@@ -362,6 +362,7 @@ export function ZoneDelegates() {
         <EditDelegateDialog
 
           row={editRow}
+          canEditDesignation={false}
           onRequestClose={() => setEditRow(null)}
           onSaved={() => void refresh()}
         />

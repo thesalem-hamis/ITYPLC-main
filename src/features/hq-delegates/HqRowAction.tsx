@@ -1,4 +1,4 @@
-import { Copy, CreditCard, Ellipsis, Eye, Phone, Undo2 } from 'lucide-react'
+import { Copy, CreditCard, Ellipsis, Eye, Pencil, Phone, Undo2 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 
 import { paths } from '@/app/router/paths'
@@ -11,9 +11,10 @@ interface HqRowActionsProps {
   row: ParticipantRow
   onView: () => void
   onReverse: () => void
+  onEditDesignation?: () => void
 }
 
-export function HqRowActions({ row, onView, onReverse }: HqRowActionsProps) {
+export function HqRowActions({ row, onView, onReverse, onEditDesignation }: HqRowActionsProps) {
   const copy = (text: string) => void navigator.clipboard.writeText(text).catch(() => undefined)
 
   return (
@@ -34,6 +35,11 @@ export function HqRowActions({ row, onView, onReverse }: HqRowActionsProps) {
         <DropdownMenuItem render={<Link to={paths.admin.payments} />}>
           <CreditCard aria-hidden /> Go to Payments
         </DropdownMenuItem>
+        {onEditDesignation ? (
+          <DropdownMenuItem onClick={onEditDesignation}>
+            <Pencil aria-hidden /> Edit designation
+          </DropdownMenuItem>
+        ) : null}
         {row.payment_status === 'paid' ? (
           <DropdownMenuItem onClick={onReverse} className="text-destructive">
             <Undo2 aria-hidden /> Reverse payment
