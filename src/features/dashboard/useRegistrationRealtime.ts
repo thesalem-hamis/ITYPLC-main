@@ -28,6 +28,8 @@ export function useRegistrationRealtime() {
         void Promise.all([
           queryClient.invalidateQueries({ queryKey: ['participants'] }),
           invalidatePaymentData(),
+          queryClient.invalidateQueries({ queryKey: ['kings-chat-notifications-delegates'] }),
+          queryClient.invalidateQueries({ queryKey: ['kings-chat-notifications-records'] }),
         ])
       })
       .subscribe()
