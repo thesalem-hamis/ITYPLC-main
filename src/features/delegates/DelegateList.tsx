@@ -14,6 +14,7 @@ interface ListProps {
   activeId: string | null
   onToggle: (rows: ParticipantRow[], checked: boolean) => void
   onOpen: (row: ParticipantRow) => void
+  onEdit: (row: ParticipantRow) => void
 }
 
 const fullName = (row: ParticipantRow) => `${row.first_name} ${row.surname}`
@@ -31,7 +32,7 @@ function Identity({ row, onOpen }: { row: ParticipantRow; onOpen: () => void }) 
 }
 
 /** Table on wide containers, cards on narrow ones or when grid view is chosen. */
-export function DelegateList({ rows, view, selected, activeId, onToggle, onOpen }: ListProps) {
+export function DelegateList({ rows, view, selected, activeId, onToggle, onOpen, onEdit }: ListProps) {
   const count = rows.filter((row) => selected.has(row.id)).length
   const all = count === rows.length
 
@@ -45,7 +46,7 @@ export function DelegateList({ rows, view, selected, activeId, onToggle, onOpen 
               <div className="min-w-0 flex-1">
                 <Identity row={row} onOpen={() => onOpen(row)} />
               </div>
-              <RowActions row={row} onView={() => onOpen(row)} />
+              <RowActions row={row} onView={() => onOpen(row)} onEdit={onEdit} />
             </div>
             <p className="text-sm">{row.designation ?? '—'}</p>
             <div className="flex flex-wrap gap-2">
@@ -94,7 +95,7 @@ export function DelegateList({ rows, view, selected, activeId, onToggle, onOpen 
                     <span className="block text-xs text-muted-foreground">{formatTime(row.created_at)}</span>
                   </TableCell>
                   <TableCell className="pr-3 text-right">
-                    <RowActions row={row} onView={() => onOpen(row)} />
+                    <RowActions row={row} onView={() => onOpen(row)} onEdit={onEdit} />
                   </TableCell>
                 </TableRow>
               ))}

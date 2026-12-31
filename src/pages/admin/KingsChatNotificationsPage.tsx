@@ -20,6 +20,7 @@ import { PageContainer } from '@/components/shared/PageContainer'
 import { Button } from '@/components/ui/button'
 import { supabase } from '@/lib/supabase'
 import { formatColourScheme } from '@/features/kingspass/classification'
+import { formatDateTime } from '@/features/delegates/format'
 
 type NotificationDelegate = {
   id: string
@@ -85,10 +86,7 @@ function normaliseUsername(value: string | null | undefined) {
 }
 
 function isDelegateEligible(delegate: NotificationDelegate) {
-  return (
-    delegate.payment_status === 'paid' &&
-    delegate.kingspass_eligible === true
-  )
+  return delegate.payment_status === 'paid'
 }
 
 function canSubmitDelegate(
@@ -97,7 +95,6 @@ function canSubmitDelegate(
 ) {
   if (!isDelegateEligible(delegate)) return false
   if (!normaliseUsername(delegate.kingschat_username)) return false
-  if (!delegate.kingspass_ticket_category?.trim()) return false
   if (latest && BLOCKING_STATUSES.has(latest.status)) return false
 
   return true
@@ -183,9 +180,12 @@ export default function KingsChatNotificationsPage() {
     data: delegates = [],
     isLoading,
     error,
+    dataUpdatedAt,
   } = useQuery({
     queryKey: DELEGATES_QUERY_KEY,
     refetchInterval: 30_000,
+    refetchOnWindowFocus: true,
+    staleTime: 0,
     queryFn: async () => {
       const { data, error } = await supabase
         .from('registrations')
@@ -205,7 +205,6 @@ export default function KingsChatNotificationsPage() {
           ].join(', '),
         )
         .eq('payment_status', 'paid')
-        .eq('kingspass_eligible', true)
         .order('surname', { ascending: true })
 
       if (error) throw error
@@ -276,52 +275,6 @@ export default function KingsChatNotificationsPage() {
   useEffect(() => {
     const channel = supabase
       .channel('kings-chat-notifications-realtime')
-      .on(
-        'postgres_changes',
-        {
-          event: '*',
-          schema: 'public',
-          table: 'registrations',
-        },
-        (payload) => {
-          queryClient.setQueryData<NotificationDelegate[]>(
-            DELEGATES_QUERY_KEY,
-            (old = []) => {
-              if (payload.eventType === 'DELETE') {
-                const deletedId = (payload.old as { id: string }).id
-
-                return old.filter((delegate) => delegate.id !== deletedId)
-              }
-
-              const incoming = payload.new as NotificationDelegate
-
-              // Remove delegates who are no longer paid or eligible.
-              if (!isDelegateEligible(incoming)) {
-                return old.filter(
-                  (delegate) => delegate.id !== incoming.id,
-                )
-              }
-
-              const index = old.findIndex(
-                (delegate) => delegate.id === incoming.id,
-              )
-
-              if (index === -1) {
-                return [...old, incoming].sort((a, b) =>
-                  a.surname.localeCompare(b.surname),
-                )
-              }
-
-              const next = [...old]
-              next[index] = incoming
-
-              return next.sort((a, b) =>
-                a.surname.localeCompare(b.surname),
-              )
-            },
-          )
-        },
-      )
       .on(
         'postgres_changes',
         {
@@ -399,17 +352,11 @@ export default function KingsChatNotificationsPage() {
     eligibleCount,
     hasKingschat,
     missingUsername,
-    missingCategory,
     missingRequirements,
   } = useMemo(() => {
     const withoutUsername = delegates.filter(
       (delegate) =>
         !normaliseUsername(delegate.kingschat_username),
-    ).length
-
-    const withoutCategory = delegates.filter(
-      (delegate) =>
-        !delegate.kingspass_ticket_category?.trim(),
     ).length
 
     return {
@@ -419,11 +366,9 @@ export default function KingsChatNotificationsPage() {
           Boolean(normaliseUsername(delegate.kingschat_username)),
       ).length,
       missingUsername: withoutUsername,
-      missingCategory: withoutCategory,
       missingRequirements: delegates.filter(
         (delegate) =>
-          !normaliseUsername(delegate.kingschat_username) ||
-          !delegate.kingspass_ticket_category?.trim(),
+          !normaliseUsername(delegate.kingschat_username),
       ).length,
     }
   }, [delegates])
@@ -899,6 +844,24 @@ export default function KingsChatNotificationsPage() {
                   ? 'Live — updates automatically'
                   : 'Connecting…'}
               </span>
+
+              {dataUpdatedAt ? (
+                <>
+                  <span className="ml-2">·</span>
+                  <span>Last updated: {formatDateTime(new Date(dataUpdatedAt).toISOString())}</span>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={refreshData}
+                    disabled={isLoading}
+                    className="ml-2 h-7 px-2"
+                  >
+                    <RefreshCw className="mr-1 size-3.5" />
+                    Refresh
+                  </Button>
+                </>
+              ) : null}
             </div>
           </div>
 
@@ -1154,7 +1117,7 @@ export default function KingsChatNotificationsPage() {
             </p>
 
             <p className="pl-6">
-              Missing King's Chat username: {missingUsername}. Missing ticket category: {missingCategory}.
+              Missing King's Chat username: {missingUsername}.
             </p>
           </div>
         )}
@@ -1447,8 +1410,8 @@ export default function KingsChatNotificationsPage() {
                             )}
                           </div>
                         ) : (
-                          <span className="text-xs font-medium text-amber-600">
-                            Missing ticket category
+                          <span className="text-xs text-muted-foreground">
+                            —
                           </span>
                         )}
                       </td>
@@ -1475,7 +1438,7 @@ export default function KingsChatNotificationsPage() {
                           </div>
                         ) : (
                           <span className="text-xs text-muted-foreground">
-                            Not assigned
+                            —
                           </span>
                         )}
                       </td>

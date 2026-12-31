@@ -19,6 +19,7 @@ import { cn } from '@/lib/utils'
 import { DESIGNATIONS } from '@/types/domain'
 import { DelegateDetails } from './DelegateDetails'
 import { DelegateList } from './DelegateList'
+import { EditDelegateDialog } from './EditDelegateDialog'
 import { DelegatePagination } from './DelegatePagination'
 import { DelegateStats } from './DelegateStats'
 import { downloadDelegates, fetchAllMatching } from './export'
@@ -81,6 +82,7 @@ export function ZoneDelegates() {
   const [view, setView] = useState<'list' | 'grid'>('list')
   const [selected, setSelected] = useState<ReadonlyMap<string, ParticipantRow>>(new Map())
   const [active, setActive] = useState<ParticipantRow | null>(null)
+  const [editRow, setEditRow] = useState<ParticipantRow | null>(null)
   const [tab, setTab] = useState('overview')
   const [exporting, setExporting] = useState(false)
   const [exportError, setExportError] = useState(false)
@@ -318,7 +320,7 @@ export function ZoneDelegates() {
               ) : null}
             </div>
           ) : null}
-          {rows.length > 0 ? <DelegateList rows={rows} view={view} selected={selected} activeId={current?.id ?? null} onToggle={toggle} onOpen={open} /> : null}
+          {rows.length > 0 ? <DelegateList rows={rows} view={view} selected={selected} activeId={current?.id ?? null} onToggle={toggle} onOpen={open} onEdit={setEditRow} /> : null}
           {total > 0 ? (
             <DelegatePagination
               page={page}
@@ -355,6 +357,15 @@ export function ZoneDelegates() {
           <div className="px-4 pb-8">{details}</div>
         </SheetContent>
       </Sheet>
+
+      {editRow ? (
+        <EditDelegateDialog
+
+          row={editRow}
+          onRequestClose={() => setEditRow(null)}
+          onSaved={() => void refresh()}
+        />
+      ) : null}
     </div>
   )
 }

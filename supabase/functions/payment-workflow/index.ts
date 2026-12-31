@@ -1,5 +1,4 @@
 import { createClient } from 'npm:@supabase/supabase-js@2'
-import QRCode from 'npm:qrcode@1.5.4'
 
 async function sendBrevo(
   to: { email: string; name?: string }[],
@@ -138,16 +137,12 @@ async function confirmTicketEmail(admin: ReturnType<typeof getAdminClient>, tick
   if (!url) return { ok: false, error: 'SITE_URL is not configured; ticket verification link is unavailable.' }
 
   const ticketUrl = escapeHtml(url)
-  const qrDataUrl = await QRCode.toDataURL(url, { errorCorrectionLevel: 'M', margin: 1, width: 360 })
-  const content = qrDataUrl.split(',')[1]
-  if (!content) throw new Error('QR image could not be generated.')
   const result = await sendBrevo(
     [{ email: ticket.email, name }],
     'Congratulations! Your Payment Has Been Confirmed!',
-    `<!doctype html><html><body style="font-family:Arial,sans-serif;color:#14172b"><h1>Congratulations! Your Payment Has Been Confirmed!</h1><p>Your registration payment for <strong>ITYPLC 2027</strong> has been successfully received. Thank you for completing your registration!</p><p>Get ready for an extraordinary experience of divine instruction, spiritual impartation, fellowship and increased capacity for greater impact.</p><h2>Conference Details</h2><p><strong>Date:</strong> 7th – 10th January, 2027<br /><strong>Venue:</strong> Loveworld City, Asese.</p><p><em>Your KingsPass Ticket:</em> Your KingsPass ticket will be sent to you ahead of the conference. Kindly keep an eye on your email for further communication. Meanwhile, start preparing with great expectations for all that the Spirit of God has in store for us.</p><p>We look forward to welcoming you!</p><p>Your registration QR code is attached. You can also view your ticket at <a href="${ticketUrl}">your secure ticket page</a>.</p><p>ITYPLC 2027 Organising Team</p></body></html>`,
-    `Congratulations! Your Payment Has Been Confirmed!\n\nYour registration payment for ITYPLC 2027 has been successfully received. Thank you for completing your registration!\n\nGet ready for an extraordinary experience of divine instruction, spiritual impartation, fellowship and increased capacity for greater impact.\n\nConference Details\nDate: 7th – 10th January, 2027\nVenue: Loveworld City, Asese.\n\nYour KingsPass Ticket: Your KingsPass ticket will be sent to you ahead of the conference. Kindly keep an eye on your email for further communication. Meanwhile, start preparing with great expectations for all that the Spirit of God has in store for us.\n\nWe look forward to welcoming you!\n\nYour registration QR code is attached. Ticket verification page: ${url}\n\nITYPLC 2027 Organising Team`,
-    [{ name: 'ITPLC-2027-ticket-QR.png', content, contentId: 'itplc-ticket-qr' }],
-    ['itplc-2027', 'payment-confirmed', 'ticket-issued'],
+    `<!doctype html><html><body style="font-family:Arial,sans-serif;color:#14172b"><h1>Congratulations! Your Payment Has Been Confirmed!</h1><p>Your registration payment for <strong>ITYPLC 2027</strong> has been successfully received. Thank you for completing your registration!</p><p>Get ready for an extraordinary experience of divine instruction, spiritual impartation, fellowship and increased capacity for greater impact.</p><h2>Conference Details</h2><p><strong>Date:</strong> 7th – 10th January, 2027<br /><strong>Venue:</strong> Loveworld City, Asese.</p><p><em>Your KingsPass Ticket:</em> Your KingsPass ticket will be sent to you ahead of the conference. Kindly keep an eye on your email for further communication. Meanwhile, start preparing with great expectations for all that the Spirit of God has in store for us.</p><p>We look forward to welcoming you!</p><p>You can also view your ticket at <a href="${ticketUrl}">your secure ticket page</a>.</p><p>ITYPLC 2027 Organising Team</p></body></html>`,
+    `Congratulations! Your Payment Has Been Confirmed!\n\nYour registration payment for ITYPLC 2027 has been successfully received. Thank you for completing your registration!\n\nGet ready for an extraordinary experience of divine instruction, spiritual impartation, fellowship and increased capacity for greater impact.\n\nConference Details\nDate: 7th – 10th January, 2027\nVenue: Loveworld City, Asese.\n\nYour KingsPass Ticket: Your KingsPass ticket will be sent to you ahead of the conference. Kindly keep an eye on your email for further communication. Meanwhile, start preparing with great expectations for all that the Spirit of God has in store for us.\n\nWe look forward to welcoming you!\n\nTicket verification page: ${url}\n\nITYPLC 2027 Organising Team`,
+    ['itplc-2027', 'payment-confirmed'],
   )
 
   if (result.ok) {
