@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+
+import { useEffect, useMemo, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   AlertCircle,
@@ -9,12 +10,10 @@ import {
   Search,
   Send,
   ShieldCheck,
-  Target,
   User,
   Users,
   X,
 } from 'lucide-react'
-import type { LucideIcon } from 'lucide-react'
 
 import { PageContainer } from '@/components/shared/PageContainer'
 import { Button } from '@/components/ui/button'
@@ -24,6 +23,7 @@ import { formatDateTime } from '@/features/delegates/format'
 
 type NotificationDelegate = {
   id: string
+  title: string | null
   first_name: string
   surname: string
   designation: string | null
@@ -51,25 +51,43 @@ type NotificationRecord = {
   ticket_id?: string | null
 }
 
+type SubmissionResultItem = {
+  registration_id: string
+  first_name: string
+  surname: string
+  designation: string | null
+  zone_name: string | null
+  username: string | null
+  ticket_category: string | null
+  ticket_id: number | null
+  status: string
+  reason: string | null
+}
+
+type SubmissionResponse = {
+  ok?: boolean
+  total?: number
+  accepted?: number
+  registered?: number
+  failed?: number
+  skipped?: number
+  results?: SubmissionResultItem[]
+  error?: string
+  message?: string
+}
+
 type Notice = {
   text: string
   bad?: boolean
-}
-
-type SubmissionResult = {
-  registered: number
-  failed: number
-  skipped: number
-  customNotificationsAccepted: number
-  customNotificationFailures: number
 }
 
 const DELEGATES_QUERY_KEY = ['kings-chat-notifications-delegates']
 const NOTIFICATIONS_QUERY_KEY = ['kings-chat-notifications-records']
 const ZONES_QUERY_KEY = ['kings-chat-notifications-zones']
 
-// Do not automatically resend requests whose outcome is accepted,
-// delivered, pending, sending, or unknown.
+const PAGE_SIZE = 500
+const REQUEST_BATCH_SIZE = 100
+
 const BLOCKING_STATUSES = new Set([
   'accepted',
   'delivered',
@@ -86,8 +104,19 @@ function normaliseUsername(value: string | null | undefined) {
   return (value ?? '').trim().replace(/^@+/, '')
 }
 
+function getTicketId(value: string | number | null | undefined) {
+  if (value === null || value === undefined || value === '') return null
+
+  const id = Number(value)
+
+  return Number.isSafeInteger(id) && id > 0 ? id : null
+}
+
 function isDelegateEligible(delegate: NotificationDelegate) {
-  return delegate.payment_status === 'paid'
+  return (
+    delegate.payment_status === 'paid' &&
+    delegate.kingspass_eligible === true
+  )
 }
 
 function canSubmitDelegate(
@@ -96,7 +125,16 @@ function canSubmitDelegate(
 ) {
   if (!isDelegateEligible(delegate)) return false
   if (!normaliseUsername(delegate.kingschat_username)) return false
-  if (latest && BLOCKING_STATUSES.has(latest.status)) return false
+  if (!delegate.title?.trim()) return false
+  if (!delegate.first_name?.trim()) return false
+  if (!delegate.surname?.trim()) return false
+  if (!delegate.country?.trim()) return false
+  if (!delegate.kingspass_ticket_category?.trim()) return false
+  if (!getTicketId(delegate.kingspass_ticket_id)) return false
+
+  if (latest && BLOCKING_STATUSES.has(latest.status.toLowerCase())) {
+    return false
+  }
 
   return true
 }
@@ -104,33 +142,19 @@ function canSubmitDelegate(
 function getLatestRecords(records: NotificationRecord[]) {
   const map = new Map<string, NotificationRecord>()
 
-  // Records are ordered newest first. Keep the latest record per delegate.
   for (const record of records) {
-    if (!map.has(record.registration_id)) {
+    const existing = map.get(record.registration_id)
+
+    if (
+      !existing ||
+      new Date(record.created_at).getTime() >
+        new Date(existing.created_at).getTime()
+    ) {
       map.set(record.registration_id, record)
     }
   }
 
   return map
-}
-
-function getNumber(value: unknown) {
-  const number = Number(value ?? 0)
-  return Number.isFinite(number) ? number : 0
-}
-
-function parseSubmissionResult(data: any): SubmissionResult {
-  return {
-    registered: getNumber(data?.registered ?? data?.accepted),
-    failed: getNumber(data?.failed),
-    skipped: getNumber(data?.skipped),
-    customNotificationsAccepted: getNumber(
-      data?.custom_notifications_accepted,
-    ),
-    customNotificationFailures: getNumber(
-      data?.custom_notification_failures,
-    ),
-  }
 }
 
 function colourToCss(colour: string): string {
@@ -146,6 +170,80 @@ function colourToCss(colour: string): string {
   return map[colour] ?? '#94a3b8'
 }
 
+function getErrorMessage(error: unknown) {
+  return error instanceof Error
+    ? error.message
+    : "Could not submit the King's Pass request."
+}
+
+async function fetchAllDelegates(): Promise<NotificationDelegate[]> {
+  const all: NotificationDelegate[] = []
+
+  const columns = [
+    'id',
+    'title',
+    'first_name',
+    'surname',
+    'designation',
+    'zone_id',
+    'kingschat_username',
+    'payment_status',
+    'country',
+    'kingspass_ticket_category',
+    'kingspass_ticket_id',
+    'kingspass_colour_scheme',
+    'kingspass_eligible',
+  ].join(', ')
+
+  let from = 0
+
+  while (true) {
+    const { data, error } = await supabase
+      .from('registrations')
+      .select(columns)
+      .eq('payment_status', 'paid')
+      .eq('kingspass_eligible', true)
+      .order('surname', { ascending: true })
+      .order('id', { ascending: true })
+      .range(from, from + PAGE_SIZE - 1)
+
+    if (error) throw error
+
+    const page = (data ?? []) as unknown as NotificationDelegate[]
+    all.push(...page)
+
+    if (page.length < PAGE_SIZE) break
+
+    from += PAGE_SIZE
+  }
+
+  return all
+}
+
+async function fetchNotificationHistory(): Promise<NotificationRecord[]> {
+  const all: NotificationRecord[] = []
+  let from = 0
+
+  while (true) {
+    const { data, error } = await supabase
+      .from('kings_chat_notifications')
+      .select('*')
+      .order('created_at', { ascending: false })
+      .range(from, from + PAGE_SIZE - 1)
+
+    if (error) throw error
+
+    const page = (data ?? []) as NotificationRecord[]
+    all.push(...page)
+
+    if (page.length < PAGE_SIZE) break
+
+    from += PAGE_SIZE
+  }
+
+  return all
+}
+
 export default function KingsChatNotificationsPage() {
   const queryClient = useQueryClient()
 
@@ -155,26 +253,16 @@ export default function KingsChatNotificationsPage() {
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [searchTerm, setSearchTerm] = useState('')
   const [isLive, setIsLive] = useState(false)
+
   const [lastSubmission, setLastSubmission] = useState<{
-    registered: number
+    accepted: number
     failed: number
     skipped: number
-    results: Array<{
-      registration_id: string
-      first_name: string
-      surname: string
-      designation: string | null
-      zone_name: string | null
-      username: string | null
-      status: string
-      ticket_id: number | null
-      reason: string | null
-    }>
+    results: SubmissionResultItem[]
   } | null>(null)
-  const [retrying, setRetrying] = useState<Set<string>>(new Set())
 
   // ------------------------------------------------------------
-  // PAID AND KING'S PASS-ELIGIBLE DELEGATES
+  // PAID AND ELIGIBLE DELEGATES
   // ------------------------------------------------------------
 
   const {
@@ -184,39 +272,14 @@ export default function KingsChatNotificationsPage() {
     dataUpdatedAt,
   } = useQuery({
     queryKey: DELEGATES_QUERY_KEY,
+    queryFn: fetchAllDelegates,
     refetchInterval: 30_000,
     refetchOnWindowFocus: true,
     staleTime: 0,
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from('registrations')
-        .select(
-          [
-            'id',
-            'first_name',
-            'surname',
-            'designation',
-            'zone_id',
-            'kingschat_username',
-            'payment_status',
-            'country',
-            'kingspass_ticket_category',
-            'kingspass_ticket_id',
-            'kingspass_colour_scheme',
-            'kingspass_eligible',
-          ].join(', '),
-        )
-        .eq('payment_status', 'paid')
-        .order('surname', { ascending: true })
-
-      if (error) throw error
-
-      return (data ?? []) as unknown as NotificationDelegate[]
-    },
   })
 
   // ------------------------------------------------------------
-  // REGISTRATION / NOTIFICATION HISTORY
+  // NOTIFICATION HISTORY
   // ------------------------------------------------------------
 
   const {
@@ -224,18 +287,9 @@ export default function KingsChatNotificationsPage() {
     isLoading: notifLoading,
   } = useQuery({
     queryKey: NOTIFICATIONS_QUERY_KEY,
+    queryFn: fetchNotificationHistory,
     refetchInterval: 30_000,
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from('kings_chat_notifications')
-        .select('*')
-        .order('created_at', { ascending: false })
-        .limit(500)
-
-      if (error) throw error
-
-      return (data ?? []) as NotificationRecord[]
-    },
+    refetchOnWindowFocus: true,
   })
 
   // ------------------------------------------------------------
@@ -253,10 +307,7 @@ export default function KingsChatNotificationsPage() {
 
       if (error) throw error
 
-      return (data ?? []) as Array<{
-        id: string
-        name: string
-      }>
+      return data ?? []
     },
   })
 
@@ -271,7 +322,7 @@ export default function KingsChatNotificationsPage() {
   )
 
   // ------------------------------------------------------------
-  // REALTIME UPDATES
+  // REALTIME
   // ------------------------------------------------------------
 
   useEffect(() => {
@@ -284,35 +335,10 @@ export default function KingsChatNotificationsPage() {
           schema: 'public',
           table: 'kings_chat_notifications',
         },
-        (payload) => {
-          queryClient.setQueryData<NotificationRecord[]>(
-            NOTIFICATIONS_QUERY_KEY,
-            (old = []) => {
-              if (payload.eventType === 'DELETE') {
-                const deletedId = (payload.old as { id: string }).id
-
-                return old.filter((record) => record.id !== deletedId)
-              }
-
-              const incoming = payload.new as NotificationRecord
-              const index = old.findIndex(
-                (record) => record.id === incoming.id,
-              )
-
-              if (index === -1) {
-                return [incoming, ...old]
-              }
-
-              const next = [...old]
-              next[index] = incoming
-
-              return next.sort(
-                (a, b) =>
-                  new Date(b.created_at).getTime() -
-                  new Date(a.created_at).getTime(),
-              )
-            },
-          )
+        () => {
+          void queryClient.invalidateQueries({
+            queryKey: NOTIFICATIONS_QUERY_KEY,
+          })
         },
       )
       .subscribe((status) => {
@@ -350,53 +376,26 @@ export default function KingsChatNotificationsPage() {
 
   const selectedCount = selectedDelegates.length
 
-  const {
-    eligibleCount,
-    hasKingschat,
-    missingUsername,
-    missingRequirements,
-  } = useMemo(() => {
-    const withoutUsername = delegates.filter(
-      (delegate) =>
-        !normaliseUsername(delegate.kingschat_username),
-    ).length
+  const missingUsername = delegates.filter(
+    (delegate) => !normaliseUsername(delegate.kingschat_username),
+  ).length
 
-    return {
-      eligibleCount: delegates.length,
-      hasKingschat: delegates.filter(
-        (delegate) =>
-          Boolean(normaliseUsername(delegate.kingschat_username)),
-      ).length,
-      missingUsername: withoutUsername,
-      missingRequirements: delegates.filter(
-        (delegate) =>
-          !normaliseUsername(delegate.kingschat_username),
-      ).length,
-    }
-  }, [delegates])
+  const missingTicketDetails = delegates.filter(
+    (delegate) =>
+      !delegate.kingspass_ticket_category?.trim() ||
+      !getTicketId(delegate.kingspass_ticket_id),
+  ).length
 
   const notificationStats = useMemo(() => {
     const latest = [...latestNotificationByRegistration.values()]
 
     return {
-      pending: latest.filter(
-        (item) => item.status === 'pending',
-      ).length,
-      sending: latest.filter(
-        (item) => item.status === 'sending',
-      ).length,
-      accepted: latest.filter(
-        (item) => item.status === 'accepted',
-      ).length,
-      delivered: latest.filter(
-        (item) => item.status === 'delivered',
-      ).length,
-      failed: latest.filter(
-        (item) => item.status === 'failed',
-      ).length,
-      unknown: latest.filter(
-        (item) => item.status === 'unknown',
-      ).length,
+      pending: latest.filter((item) => item.status === 'pending').length,
+      sending: latest.filter((item) => item.status === 'sending').length,
+      accepted: latest.filter((item) => item.status === 'accepted').length,
+      delivered: latest.filter((item) => item.status === 'delivered').length,
+      failed: latest.filter((item) => item.status === 'failed').length,
+      unknown: latest.filter((item) => item.status === 'unknown').length,
     }
   }, [latestNotificationByRegistration])
 
@@ -406,17 +405,14 @@ export default function KingsChatNotificationsPage() {
     if (!term) return delegates
 
     return delegates.filter((delegate) => {
-      if (selectedIds.has(delegate.id)) return true
-
       const searchable = [
         delegate.first_name,
         delegate.surname,
-        delegate.zone_id,
-        zoneById.get(delegate.zone_id),
         delegate.designation,
         delegate.kingschat_username,
         delegate.kingspass_ticket_category,
         delegate.kingspass_ticket_id,
+        zoneById.get(delegate.zone_id),
         ...(delegate.kingspass_colour_scheme ?? []),
       ]
         .filter(Boolean)
@@ -425,14 +421,12 @@ export default function KingsChatNotificationsPage() {
 
       return searchable.includes(term)
     })
-  }, [delegates, searchTerm, zoneById, selectedIds])
+  }, [delegates, searchTerm, zoneById])
 
   const visibleSendableDelegates = useMemo(
     () =>
       filteredDelegates.filter((delegate) =>
-        sendableDelegates.some(
-          (item) => item.id === delegate.id,
-        ),
+        sendableDelegates.some((item) => item.id === delegate.id),
       ),
     [filteredDelegates, sendableDelegates],
   )
@@ -457,63 +451,47 @@ export default function KingsChatNotificationsPage() {
     setSelectedIds((previous) => {
       const next = new Set(previous)
 
-      if (next.has(id)) {
-        next.delete(id)
-      } else {
-        next.add(id)
-      }
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
 
       return next
     })
   }
 
   const toggleAllVisible = () => {
-    const visibleIds = visibleSendableDelegates.map(
-      (delegate) => delegate.id,
-    )
+    const visibleIds = visibleSendableDelegates.map((item) => item.id)
 
     setSelectedIds((previous) => {
       const next = new Set(previous)
+      const deselect = visibleIds.every((id) => next.has(id))
 
-      const shouldDeselect = visibleIds.every((id) =>
-        next.has(id),
-      )
-
-      if (shouldDeselect) {
-        visibleIds.forEach((id) => next.delete(id))
-      } else {
-        visibleIds.forEach((id) => next.add(id))
-      }
+      visibleIds.forEach((id) => {
+        if (deselect) next.delete(id)
+        else next.add(id)
+      })
 
       return next
     })
   }
 
   const toggleAll = () => {
-    const allIds = sendableDelegates.map(
-      (delegate) => delegate.id,
-    )
+    const allIds = sendableDelegates.map((item) => item.id)
 
     setSelectedIds((previous) => {
       const next = new Set(previous)
+      const deselect =
+        allIds.length > 0 && allIds.every((id) => next.has(id))
 
-      const shouldDeselect =
-        allIds.length > 0 &&
-        allIds.every((id) => next.has(id))
-
-      if (shouldDeselect) {
-        allIds.forEach((id) => next.delete(id))
-      } else {
-        allIds.forEach((id) => next.add(id))
-      }
+      allIds.forEach((id) => {
+        if (deselect) next.delete(id)
+        else next.add(id)
+      })
 
       return next
     })
   }
 
-  const clearSelection = () => {
-    setSelectedIds(new Set())
-  }
+  const clearSelection = () => setSelectedIds(new Set())
 
   // ------------------------------------------------------------
   // REFRESH
@@ -521,168 +499,95 @@ export default function KingsChatNotificationsPage() {
 
   const refreshData = async () => {
     await Promise.all([
-      queryClient.invalidateQueries({
-        queryKey: NOTIFICATIONS_QUERY_KEY,
-      }),
-      queryClient.invalidateQueries({
-        queryKey: DELEGATES_QUERY_KEY,
-      }),
+      queryClient.invalidateQueries({ queryKey: DELEGATES_QUERY_KEY }),
+      queryClient.invalidateQueries({ queryKey: NOTIFICATIONS_QUERY_KEY }),
+      queryClient.invalidateQueries({ queryKey: ZONES_QUERY_KEY }),
     ])
   }
 
   // ------------------------------------------------------------
-  // SUBMIT REGISTRATION REQUESTS
+  // SUBMISSION
   // ------------------------------------------------------------
 
-  const submitInvitationRequest = async (
-    registrationIds: string[],
-  ) => {
+  const submitInvitationRequest = async (registrationIds: string[]) => {
     if (registrationIds.length === 0 || sending) return
 
     setSending(true)
     setNotice(null)
     setLastSubmission(null)
 
-    try {
-      const { data, error } = await supabase.functions.invoke(
-        'kings-chat-notify',
-        {
-          body: {
-            registrationIds,
-          },
-        },
-      )
+    const combinedResults: SubmissionResultItem[] = []
+    let accepted = 0
+    let failed = 0
+    let skipped = 0
 
-      if (error) {
-        throw error
+    try {
+      // Submit in manageable batches. The Edge Function has a 500-ID limit.
+      for (let i = 0; i < registrationIds.length; i += REQUEST_BATCH_SIZE) {
+        const batch = registrationIds.slice(i, i + REQUEST_BATCH_SIZE)
+
+        const { data, error } = await supabase.functions.invoke(
+          'kings-chat-notify',
+          {
+            body: { registrationIds: batch },
+          },
+        )
+
+        if (error) throw error
+
+        const response = data as SubmissionResponse
+
+        if (!response || response.ok === false) {
+          throw new Error(response?.error || 'The request could not be processed.')
+        }
+
+        accepted += Number(response.accepted ?? response.registered ?? 0)
+        failed += Number(response.failed ?? 0)
+        skipped += Number(response.skipped ?? 0)
+
+        combinedResults.push(...(response.results ?? []))
+
+        // Refresh between batches so already-processed records are reflected.
+        await queryClient.invalidateQueries({
+          queryKey: NOTIFICATIONS_QUERY_KEY,
+        })
       }
 
-      const result = parseSubmissionResult(data)
-
-      const failedResults = (data?.results || []).filter(
-        (r: any) => r.status === 'failed' || r.status === 'unknown',
-      )
-
       setLastSubmission({
-        registered: result.registered,
-        failed: result.failed,
-        skipped: result.skipped,
-        results: (data?.results || []).map((r: any) => ({
-          registration_id: r.registration_id,
-          first_name: r.first_name ?? '',
-          surname: r.surname ?? '',
-          designation: r.designation ?? null,
-          zone_name: r.zone_name ?? null,
-          username: r.username ?? null,
-          status: r.status ?? 'unknown',
-          ticket_id: r.ticket_id ?? null,
-          reason: r.reason ?? null,
-        })),
+        accepted,
+        failed,
+        skipped,
+        results: combinedResults,
       })
-
-      const hasFailures =
-        result.failed > 0 ||
-        result.customNotificationFailures > 0 ||
-        failedResults.length > 0
 
       setNotice({
         text: [
-          `Request completed.`,
-          `Attendee registration requests accepted: ${result.registered}.`,
-          `Registration failures: ${result.failed}.`,
-          `Skipped: ${result.skipped}.`,
-          `Custom notification requests accepted: ${result.customNotificationsAccepted}.`,
-          `Custom notification request failures: ${result.customNotificationFailures}.`,
-          `API acceptance does not confirm that a notification was delivered or opened.`,
+          'Request processing completed.',
+          `Accepted by King's Pass: ${accepted}.`,
+          `Failed: ${failed}.`,
+          `Skipped: ${skipped}.`,
+          'Acceptance does not confirm notification delivery or ticket issuance.',
         ].join(' '),
-        bad: hasFailures,
+        bad: failed > 0,
       })
 
       setSelectedIds(new Set())
       setConfirmOpen(false)
 
       await refreshData()
-    } catch (err) {
-      let errorMessage = err instanceof Error ? err.message : "Could not submit the King's Pass request."
-
-      // Try to extract a detailed error message from the edge function response
-      const context = (err as { context?: Response }).context
-      if (context && typeof context.json === 'function') {
-        try {
-          const payload = (await context.json()) as {
-            message?: string
-            error?: string
-            details?: string
-            results?: Array<{
-              registration_id: string
-              first_name: string
-              surname: string
-              designation: string | null
-              zone_name: string | null
-              username: string | null
-              status: string
-              ticket_id: number | null
-              reason: string | null
-            }>
-          }
-          if (payload?.message || payload?.error || payload?.details) {
-            errorMessage = payload.message || payload.error || payload.details || errorMessage
-          }
-
-          // If the error response includes delegate-level results, show them
-          if (payload?.results && Array.isArray(payload.results)) {
-            const failedCount = payload.results.filter(
-              (r) => r.status === 'failed' || r.status === 'unknown',
-            ).length
-            if (failedCount > 0) {
-              setLastSubmission({
-                registered: 0,
-                failed: failedCount,
-                skipped: payload.results.filter((r) => r.status === 'skipped').length,
-                results: payload.results.map((r) => ({
-                  registration_id: r.registration_id,
-                  first_name: r.first_name ?? '',
-                  surname: r.surname ?? '',
-                  designation: r.designation ?? null,
-                  zone_name: r.zone_name ?? null,
-                  username: r.username ?? null,
-                  status: r.status ?? 'unknown',
-                  ticket_id: r.ticket_id ?? null,
-                  reason: r.reason ?? null,
-                })),
-              })
-            }
-          }
-        } catch {
-          // ignore body parse failures
-        }
-      }
-
+    } catch (error) {
       setNotice({
-        text: errorMessage,
+        text: getErrorMessage(error),
         bad: true,
       })
+
+      await refreshData()
     } finally {
       setSending(false)
     }
   }
 
-  const retryFailedDelegate = async (registrationId: string) => {
-    if (sending) return
-    setRetrying((prev) => new Set(prev).add(registrationId))
-    try {
-      await submitInvitationRequest([registrationId])
-    } finally {
-      setRetrying((prev) => {
-        const next = new Set(prev)
-        next.delete(registrationId)
-        return next
-      })
-    }
-  }
-
   const sendInvitations = async () => {
-    // Revalidate selection immediately before submission.
     const validIds = selectedDelegates
       .filter((delegate) =>
         canSubmitDelegate(
@@ -692,9 +597,9 @@ export default function KingsChatNotificationsPage() {
       )
       .map((delegate) => delegate.id)
 
-    if (validIds.length !== selectedCount) {
+    if (validIds.length !== selectedCount || validIds.length === 0) {
       setNotice({
-        text: 'Some selected delegates are no longer eligible or have an unresolved request. Refresh the page and review your selection.',
+        text: 'Some selected delegates are no longer eligible or have an unresolved request. Refresh and review the selection.',
         bad: true,
       })
 
@@ -705,83 +610,55 @@ export default function KingsChatNotificationsPage() {
     await submitInvitationRequest(validIds)
   }
 
-  // ------------------------------------------------------------
-  // RETRY FAILED REQUESTS
-  // ------------------------------------------------------------
-
   const retryFailed = async () => {
-    const failedRegistrationIds = [
-      ...latestNotificationByRegistration.values(),
-    ]
+    const failedIds = [...latestNotificationByRegistration.values()]
       .filter((record) => record.status === 'failed')
       .map((record) => record.registration_id)
       .filter((id) =>
-        sendableDelegates.some(
-          (delegate) => delegate.id === id,
-        ),
+        sendableDelegates.some((delegate) => delegate.id === id),
       )
 
-    if (failedRegistrationIds.length === 0) {
+    if (failedIds.length === 0) {
       setNotice({
         text: 'There are no eligible delegates with a latest failed request to retry.',
       })
-
       return
     }
 
-    await submitInvitationRequest(failedRegistrationIds)
+    await submitInvitationRequest(failedIds)
   }
 
   // ------------------------------------------------------------
-  // LOADING
+  // LOADING AND ERROR STATES
   // ------------------------------------------------------------
 
   if (isLoading) {
     return (
       <PageContainer className="py-10">
         <div className="flex min-h-[360px] flex-col items-center justify-center gap-3">
-          <div className="flex size-12 items-center justify-center rounded-2xl bg-primary/10">
-            <RefreshCw className="size-5 animate-spin text-primary" />
-          </div>
-
-          <p className="text-sm font-medium text-foreground">
-            Loading King's Pass dashboard
-          </p>
-
+          <RefreshCw className="size-8 animate-spin text-primary" />
+          <p className="text-sm font-medium">Loading King's Pass dashboard...</p>
           <p className="text-xs text-muted-foreground">
-            Fetching paid and eligible delegates...
+            Fetching paid and eligible delegates.
           </p>
         </div>
       </PageContainer>
     )
   }
 
-  // ------------------------------------------------------------
-  // ERROR
-  // ------------------------------------------------------------
-
   if (error) {
     return (
       <PageContainer className="py-10">
         <div className="rounded-2xl border border-destructive/20 bg-destructive/5 p-6">
           <div className="flex items-start gap-3">
-            <AlertCircle className="mt-0.5 size-5 text-destructive" />
-
+            <AlertCircle className="size-5 text-destructive" />
             <div>
-              <h2 className="font-semibold text-foreground">
-                Unable to load delegates
-              </h2>
-
+              <h2 className="font-semibold">Unable to load delegates</h2>
               <p role="alert" className="mt-1 text-sm text-destructive">
                 {(error as Error).message}
               </p>
-
               <Button
-                onClick={() =>
-                  void queryClient.invalidateQueries({
-                    queryKey: DELEGATES_QUERY_KEY,
-                  })
-                }
+                onClick={() => void refreshData()}
                 variant="outline"
                 size="sm"
                 className="mt-4"
@@ -802,110 +679,77 @@ export default function KingsChatNotificationsPage() {
 
   return (
     <PageContainer className="grid gap-7 py-6 sm:py-9">
-      {/* HEADER */}
-
-      <header className="relative overflow-hidden rounded-3xl border border-border bg-card p-6 shadow-sm sm:p-8">
-        <div className="pointer-events-none absolute -right-16 -top-20 size-64 rounded-full bg-primary/[0.06] blur-3xl" />
-
-        <div className="relative flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
+      <header className="rounded-3xl border border-border bg-card p-6 shadow-sm sm:p-8">
+        <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
           <div className="max-w-2xl">
-            <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/[0.06] px-3 py-1.5 text-xs font-semibold tracking-wide text-primary">
-              <span className="size-1.5 rounded-full bg-primary" />
+            <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/[0.06] px-3 py-1.5 text-xs font-semibold text-primary">
               HQ ADMINISTRATION
             </div>
 
-            <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+            <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
               King's Pass Delegate Invitations
             </h1>
 
-            <p className="mt-2 text-sm leading-6 text-muted-foreground sm:text-base">
-              Review paid and eligible delegates, then manually submit
-              King's Pass attendee registration requests using each
-              delegate's registered King's Chat username and assigned
-              ticket category.
+            <p className="mt-2 text-sm leading-6 text-muted-foreground">
+              Review paid and eligible delegates, then submit King's Pass
+              attendee registration requests using each delegate's registered
+              King's Chat username and assigned ticket category.
             </p>
 
-            <div className="mt-3 inline-flex items-center gap-1.5 text-xs font-medium">
-              <span
-                className={cn(
-                  'size-2 rounded-full',
-                  isLive
-                    ? 'animate-pulse bg-emerald-500'
-                    : 'bg-slate-400',
-                )}
-              />
+            <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+              <span className={cn(
+                'size-2 rounded-full',
+                isLive ? 'animate-pulse bg-emerald-500' : 'bg-slate-400',
+              )} />
+              {isLive ? 'Live updates connected' : 'Connecting to live updates'}
 
-              <span
-                className={
-                  isLive
-                    ? 'text-emerald-700'
-                    : 'text-muted-foreground'
-                }
-              >
-                {isLive
-                  ? 'Live — updates automatically'
-                  : 'Connecting…'}
-              </span>
-
-              {dataUpdatedAt ? (
+              {dataUpdatedAt > 0 && (
                 <>
-                  <span className="ml-2">·</span>
-                  <span>Last updated: {formatDateTime(new Date(dataUpdatedAt).toISOString())}</span>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={refreshData}
-                    disabled={isLoading}
-                    className="ml-2 h-7 px-2"
-                  >
-                    <RefreshCw className="mr-1 size-3.5" />
-                    Refresh
-                  </Button>
+                  <span>·</span>
+                  <span>
+                    Last updated: {formatDateTime(new Date(dataUpdatedAt).toISOString())}
+                  </span>
                 </>
-              ) : null}
+              )}
+
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => void refreshData()}
+                className="h-7 px-2"
+              >
+                <RefreshCw className="mr-1 size-3.5" />
+                Refresh
+              </Button>
             </div>
           </div>
 
-          <div className="flex shrink-0 items-center gap-3 rounded-2xl border border-border bg-background/80 p-4">
-            <div className="flex size-11 items-center justify-center rounded-xl bg-emerald-500/10">
-              <ShieldCheck className="size-5 text-emerald-600" />
-            </div>
-
+          <div className="flex items-center gap-3 rounded-2xl border border-border bg-background p-4">
+            <ShieldCheck className="size-8 text-emerald-600" />
             <div>
-              <p className="text-xs font-medium text-muted-foreground">
-                Paid and eligible
-              </p>
-
-              <p className="text-2xl font-bold tabular-nums text-foreground">
-                {eligibleCount.toLocaleString()}
+              <p className="text-xs text-muted-foreground">Paid and eligible</p>
+              <p className="text-2xl font-bold tabular-nums">
+                {delegates.length.toLocaleString()}
               </p>
             </div>
           </div>
         </div>
 
-        <div className="relative mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-border pt-5 text-xs text-muted-foreground">
-          <span className="inline-flex items-center gap-2">
+        <div className="mt-6 flex flex-wrap gap-5 border-t border-border pt-5 text-xs text-muted-foreground">
+          <span className="flex items-center gap-2">
             <CheckCircle2 className="size-4 text-emerald-600" />
             Payment confirmed
           </span>
-
-          <span className="inline-flex items-center gap-2">
+          <span className="flex items-center gap-2">
             <ShieldCheck className="size-4 text-emerald-600" />
             King's Pass eligibility confirmed
           </span>
-
-          <span className="inline-flex items-center gap-2">
+          <span className="flex items-center gap-2">
             <User className="size-4" />
             King's Chat username required
           </span>
-
-          <span className="inline-flex items-center gap-2">
-            <Target className="size-4" />
-            Ticket category required
-          </span>
-
-          <span className="inline-flex items-center gap-2">
+          <span className="flex items-center gap-2">
             <Clock3 className="size-4" />
             Manually initiated by HQ
           </span>
@@ -915,67 +759,15 @@ export default function KingsChatNotificationsPage() {
       {/* OVERVIEW */}
 
       <section>
-        <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-sm font-semibold text-foreground">
-            Request overview
-          </h2>
-
-          <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-            <span
-              className={cn(
-                'size-1.5 rounded-full',
-                isLive
-                  ? 'animate-pulse bg-emerald-500'
-                  : 'bg-slate-400',
-              )}
-            />
-            {isLive ? 'Live · ' : ''}
-            Latest recorded status per delegate
-          </span>
-        </div>
+        <h2 className="mb-3 text-sm font-semibold">Request overview</h2>
 
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
-          <StatCard
-            title="Paid and eligible"
-            value={eligibleCount}
-            icon={Users}
-            tone="primary"
-          />
-
-          <StatCard
-            title="Username available"
-            value={hasKingschat}
-            icon={User}
-            tone="success"
-          />
-
-          <StatCard
-            title="Missing requirements"
-            value={missingRequirements}
-            icon={AlertCircle}
-            tone="warning"
-          />
-
-          <StatCard
-            title="Selected"
-            value={selectedCount}
-            icon={Check}
-            tone="info"
-          />
-
-          <StatCard
-            title="Accepted"
-            value={notificationStats.accepted}
-            icon={CheckCircle2}
-            tone="success"
-          />
-
-          <StatCard
-            title="Failed"
-            value={notificationStats.failed}
-            icon={AlertCircle}
-            tone="danger"
-          />
+          <StatCard title="Paid and eligible" value={delegates.length} />
+          <StatCard title="Available to submit" value={sendableDelegates.length} />
+          <StatCard title="Missing usernames" value={missingUsername} />
+          <StatCard title="Missing ticket details" value={missingTicketDetails} />
+          <StatCard title="Accepted" value={notificationStats.accepted} />
+          <StatCard title="Failed" value={notificationStats.failed} />
         </div>
       </section>
 
@@ -983,8 +775,7 @@ export default function KingsChatNotificationsPage() {
 
       <section>
         <div className="relative">
-          <Search className="absolute left-3 top-1/2 -mt-2 size-4 text-muted-foreground" />
-
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
           <input
             type="search"
             placeholder="Search name, zone, designation, username, ticket category or colour..."
@@ -996,12 +787,12 @@ export default function KingsChatNotificationsPage() {
             className="h-11 w-full rounded-xl border border-border bg-background pl-10 pr-20 text-sm outline-none focus:border-primary focus:ring-4 focus:ring-primary/10"
           />
 
-          {searchTerm.length > 0 && (
+          {searchTerm && (
             <Button
               type="button"
               variant="ghost"
               size="sm"
-              className="absolute right-2 top-1/2 -mt-2 h-8 px-2 text-xs text-muted-foreground hover:text-destructive"
+              className="absolute right-2 top-1/2 -translate-y-1/2"
               onClick={() => setSearchTerm('')}
             >
               Clear
@@ -1010,43 +801,34 @@ export default function KingsChatNotificationsPage() {
         </div>
 
         <p className="mt-1.5 text-xs text-muted-foreground">
-          Showing {filteredDelegates.length} of {eligibleCount} eligible delegates
+          Showing {filteredDelegates.length} of {delegates.length} paid and eligible delegates.
         </p>
       </section>
 
       {/* SELECTION */}
 
-      <section className="relative overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
-        <div className="flex flex-col gap-4 p-5 sm:p-6 lg:flex-row lg:items-center lg:justify-between">
+      <section className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
+        <div className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
           <div>
-            <h2 className="font-semibold text-foreground">
-              Recipient selection
-            </h2>
-
+            <h2 className="font-semibold">Recipient selection</h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              Select delegates with the required details who do not
-              already have an accepted or unresolved request.
+              Only delegates with complete details and no accepted or unresolved
+              request can be selected.
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap gap-2">
             <Button
               type="button"
               variant="outline"
               size="sm"
               onClick={toggleAllVisible}
-              disabled={visibleSendableDelegates.length === 0}
+              disabled={visibleSendableDelegates.length === 0 || sending}
             >
               {allVisibleSendableSelected ? (
-                <>
-                  <X className="mr-2 size-4" />
-                  Deselect visible
-                </>
+                <><X className="mr-2 size-4" />Deselect visible</>
               ) : (
-                <>
-                  <Check className="mr-2 size-4" />
-                  Select visible
-                </>
+                <><Check className="mr-2 size-4" />Select visible</>
               )}
             </Button>
 
@@ -1055,18 +837,12 @@ export default function KingsChatNotificationsPage() {
               variant="outline"
               size="sm"
               onClick={toggleAll}
-              disabled={sendableDelegates.length === 0}
+              disabled={sendableDelegates.length === 0 || sending}
             >
               {allSendableSelected ? (
-                <>
-                  <X className="mr-2 size-4" />
-                  Deselect all
-                </>
+                <><X className="mr-2 size-4" />Deselect all</>
               ) : (
-                <>
-                  <Check className="mr-2 size-4" />
-                  Select all
-                </>
+                <><Check className="mr-2 size-4" />Select all</>
               )}
             </Button>
 
@@ -1075,207 +851,121 @@ export default function KingsChatNotificationsPage() {
               variant="ghost"
               size="sm"
               onClick={clearSelection}
-              disabled={selectedCount === 0}
+              disabled={selectedCount === 0 || sending}
             >
               Clear selection
             </Button>
           </div>
         </div>
 
-        <div className="flex flex-col gap-4 border-t border-border bg-muted/20 p-5 sm:p-6 md:flex-row md:items-center md:justify-between">
-          <div className="flex items-center gap-3">
-            <div className="flex size-10 items-center justify-center rounded-xl bg-primary/10">
-              <Users className="size-5 text-primary" />
-            </div>
-
-            <div>
-              <p className="text-sm font-semibold text-foreground">
-                {selectedCount} delegate{selectedCount === 1 ? '' : 's'} selected
-              </p>
-
-              <p className="text-xs text-muted-foreground">
-                {sendableDelegates.length} of {eligibleCount} delegates are
-                currently available for submission.
-              </p>
-            </div>
+        <div className="flex flex-col gap-4 border-t border-border bg-muted/20 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+          <div>
+            <p className="text-sm font-semibold">
+              {selectedCount} delegate{selectedCount === 1 ? '' : 's'} selected
+            </p>
+            <p className="text-xs text-muted-foreground">
+              {sendableDelegates.length} of {delegates.length} are available for submission.
+            </p>
           </div>
 
           <Button
             type="button"
             onClick={() => setConfirmOpen(true)}
             disabled={sending || selectedCount === 0}
-            className="h-11 w-full px-5 shadow-sm sm:w-auto"
+            className="h-11"
           >
             <Send className="mr-2 size-4" />
-            Submit Requests ({selectedCount})
+            Submit requests ({selectedCount})
           </Button>
         </div>
-
-        {missingRequirements > 0 && (
-          <div className="flex flex-col gap-1 border-t border-amber-500/20 bg-amber-500/[0.06] px-5 py-3 text-xs text-amber-800 dark:text-amber-300 sm:px-6">
-            <p className="flex items-start gap-2">
-              <AlertCircle className="mt-0.5 size-4 shrink-0" />
-              {missingRequirements} delegate{missingRequirements === 1 ? '' : 's'} have missing required information.
-            </p>
-
-            <p className="pl-6">
-              Missing King's Chat username: {missingUsername}.
-            </p>
-          </div>
-        )}
 
         {notice && (
           <div
             role="status"
             className={cn(
-              'flex items-start gap-3 border-t px-5 py-4 text-sm sm:px-6',
+              'border-t px-5 py-4 text-sm',
               notice.bad
-                ? 'border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-900/50 dark:bg-rose-950/20 dark:text-rose-300'
-                : 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900/50 dark:bg-emerald-950/20 dark:text-emerald-300',
+                ? 'border-rose-200 bg-rose-50 text-rose-800 dark:bg-rose-950/20 dark:text-rose-300'
+                : 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:bg-emerald-950/20 dark:text-emerald-300',
             )}
           >
-            {notice.bad ? (
-              <AlertCircle className="mt-0.5 size-4 shrink-0" />
-            ) : (
-              <CheckCircle2 className="mt-0.5 size-4 shrink-0" />
-            )}
-
-            <p>{notice.text}</p>
+            {notice.text}
           </div>
         )}
 
-        {lastSubmission && lastSubmission.failed > 0 && (
-          <section className="border-t border-rose-200 bg-rose-50/40 p-5 sm:px-6 sm:py-6">
-            <div className="flex items-start gap-3 mb-4">
-              <AlertCircle className="mt-0.5 size-4 shrink-0 text-rose-600" />
-              <div>
-                <h3 className="font-semibold text-foreground">
-                  Failed delegates ({lastSubmission.failed})
-                </h3>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  Review the errors below and correct the delegate details,
-                  then retry.
-                </p>
-              </div>
+        {lastSubmission && (
+          <div className="border-t border-border p-5 sm:p-6">
+            <h3 className="mb-3 font-semibold">Latest submission results</h3>
+
+            <div className="mb-4 grid grid-cols-3 gap-3">
+              <StatCard title="Accepted" value={lastSubmission.accepted} />
+              <StatCard title="Failed" value={lastSubmission.failed} />
+              <StatCard title="Skipped" value={lastSubmission.skipped} />
             </div>
 
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm divide-y divide-border">
-                <thead>
-                  <tr className="border-b border-border bg-muted/30 text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                    <th className="px-4 py-3">Delegate</th>
-                    <th className="px-4 py-3">Zone</th>
-                    <th className="px-4 py-3">Designation</th>
-                    <th className="px-4 py-3">King's Chat</th>
-                    <th className="px-4 py-3 text-right">Ticket ID</th>
-                    <th className="px-4 py-3">Error</th>
-                    <th className="px-4 py-3 text-right">Action</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
-                  {lastSubmission.results
-                    .filter((r) => r.status === 'failed' || r.status === 'unknown')
-                    .map((r) => (
-                    <tr key={r.registration_id} className="hover:bg-rose-50">
-                      <td className="px-4 py-3">
-                        <p className="font-medium text-foreground">
-                          {r.first_name} {r.surname}
-                        </p>
-                      </td>
-                      <td className="px-4 py-3 text-muted-foreground">
-                        {r.zone_name || '—'}
-                      </td>
-                      <td className="px-4 py-3 text-muted-foreground">
-                        {r.designation || '—'}
-                      </td>
-                      <td className="px-4 py-3 font-mono text-xs">
-                        {r.username ? `@${r.username}` : '—'}
-                      </td>
-                      <td className="px-4 py-3 text-right font-mono text-xs text-muted-foreground">
-                        {r.ticket_id ?? '—'}
-                      </td>
-                      <td className="px-4 py-3 text-sm text-rose-600 truncate max-w-xs" title={r.reason ?? undefined}>
-                        {r.reason || 'Unknown error'}
-                      </td>
-                      <td className="px-4 py-3 text-right">
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => void retryFailedDelegate(r.registration_id)}
-                          disabled={sending || retrying.has(r.registration_id)}
-                        >
-                          {retrying.has(r.registration_id) ? (
-                            <RefreshCw className="mr-1.5 size-3.5 animate-spin" />
-                          ) : (
-                            <RefreshCw className="mr-1.5 size-3.5" />
-                          )}
-                          Retry
-                        </Button>
-                      </td>
+            {lastSubmission.results.length > 0 && (
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[850px] text-sm">
+                  <thead>
+                    <tr className="border-b text-left text-xs text-muted-foreground">
+                      <th className="px-3 py-3">Delegate</th>
+                      <th className="px-3 py-3">Zone</th>
+                      <th className="px-3 py-3">Designation</th>
+                      <th className="px-3 py-3">Username</th>
+                      <th className="px-3 py-3">Ticket ID</th>
+                      <th className="px-3 py-3">Result</th>
+                      <th className="px-3 py-3">Details</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-
-            <div className="mt-4 flex flex-wrap gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  const failedIds = lastSubmission.results
-                    .filter((r) => r.status === 'failed' || r.status === 'unknown')
-                    .map((r) => r.registration_id)
-                  setSelectedIds(new Set(failedIds))
-                }}
-                disabled={sending}
-              >
-                Select all failed delegates
-              </Button>
-              <Button
-                size="sm"
-                onClick={() => {
-                  const failedIds = lastSubmission.results
-                    .filter((r) => r.status === 'failed' || r.status === 'unknown')
-                    .map((r) => r.registration_id)
-                  void submitInvitationRequest(failedIds)
-                }}
-                disabled={sending}
-              >
-                <RefreshCw className="mr-1.5 size-3.5" />
-                Retry all failed
-              </Button>
-            </div>
-          </section>
+                  </thead>
+                  <tbody className="divide-y">
+                    {lastSubmission.results.map((item) => (
+                      <tr key={item.registration_id}>
+                        <td className="px-3 py-3 font-medium">
+                          {item.first_name} {item.surname}
+                        </td>
+                        <td className="px-3 py-3">{item.zone_name || '—'}</td>
+                        <td className="px-3 py-3">{item.designation || '—'}</td>
+                        <td className="px-3 py-3 font-mono text-xs">
+                          {item.username ? `@${item.username}` : '—'}
+                        </td>
+                        <td className="px-3 py-3 font-mono text-xs">
+                          {item.ticket_id ?? '—'}
+                        </td>
+                        <td className="px-3 py-3">
+                          <StatusBadge status={item.status} />
+                        </td>
+                        <td className="max-w-xs px-3 py-3 text-xs text-muted-foreground">
+                          {item.reason || '—'}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
         )}
       </section>
 
       {/* DELEGATE TABLE */}
 
       <section className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
-        <div className="flex flex-col gap-4 border-b border-border p-5 sm:p-6 md:flex-row md:items-center md:justify-between">
-          <div>
-            <h2 className="font-semibold text-foreground">
-              Paid and eligible delegates
-            </h2>
-
-            <p className="mt-1 text-sm text-muted-foreground">
-              Delegates confirmed through the existing Zone Manager payment
-              workflow and marked eligible for King's Pass.
-            </p>
-          </div>
+        <div className="border-b border-border p-5 sm:p-6">
+          <h2 className="font-semibold">Paid and eligible delegates</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Only registrations marked paid and King's Pass eligible are listed.
+          </p>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-muted/20 px-5 py-3 sm:px-6">
-          <label className="flex cursor-pointer items-center gap-3 text-sm font-medium text-foreground">
+        <div className="flex items-center justify-between border-b border-border bg-muted/20 px-5 py-3">
+          <label className="flex cursor-pointer items-center gap-3 text-sm font-medium">
             <input
               type="checkbox"
               checked={allVisibleSendableSelected}
               onChange={toggleAllVisible}
-              disabled={visibleSendableDelegates.length === 0}
-              className="size-4 rounded border-input accent-primary"
+              disabled={visibleSendableDelegates.length === 0 || sending}
+              className="size-4 accent-primary"
             />
-
             Select all available delegates shown
           </label>
 
@@ -1285,31 +975,25 @@ export default function KingsChatNotificationsPage() {
         </div>
 
         {filteredDelegates.length === 0 ? (
-          <div className="flex flex-col items-center justify-center px-5 py-16 text-center">
-            <div className="mb-4 flex size-14 items-center justify-center rounded-2xl bg-muted">
-              <Users className="size-6 text-muted-foreground" />
-            </div>
-
-            <h3 className="font-semibold text-foreground">
+          <div className="px-5 py-16 text-center">
+            <Users className="mx-auto mb-3 size-8 text-muted-foreground" />
+            <h3 className="font-semibold">
               {delegates.length === 0
                 ? 'No eligible delegates yet'
                 : 'No matching delegates'}
             </h3>
-
-            <p className="mt-1 max-w-md text-sm leading-6 text-muted-foreground">
+            <p className="mt-1 text-sm text-muted-foreground">
               {delegates.length === 0
-                ? "Delegates appear here after their payments are confirmed and King's Pass eligibility is enabled."
-                : "Try another name, zone, designation or King's Chat username."}
+                ? "Delegates appear here after payment confirmation and King's Pass eligibility."
+                : 'Try another search term.'}
             </p>
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[1120px] text-sm">
+            <table className="w-full min-w-[1150px] text-sm">
               <thead>
-                <tr className="border-b border-border bg-muted/30 text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                  <th className="w-12 px-5 py-4 text-center">
-                    Select
-                  </th>
+                <tr className="border-b bg-muted/30 text-left text-xs text-muted-foreground">
+                  <th className="w-12 px-5 py-4">Select</th>
                   <th className="px-4 py-4">Delegate</th>
                   <th className="px-4 py-4">Zone</th>
                   <th className="px-4 py-4">Designation</th>
@@ -1323,13 +1007,9 @@ export default function KingsChatNotificationsPage() {
               <tbody className="divide-y divide-border">
                 {filteredDelegates.map((delegate) => {
                   const selected = selectedIds.has(delegate.id)
+                  const latest = latestNotificationByRegistration.get(delegate.id)
+                  const username = normaliseUsername(delegate.kingschat_username)
                   const colours = delegate.kingspass_colour_scheme ?? []
-                  const latest = latestNotificationByRegistration.get(
-                    delegate.id,
-                  )
-                  const username = normaliseUsername(
-                    delegate.kingschat_username,
-                  )
                   const canSend = canSubmitDelegate(delegate, latest)
 
                   return (
@@ -1345,119 +1025,78 @@ export default function KingsChatNotificationsPage() {
                           type="checkbox"
                           checked={selected}
                           onChange={() => toggleSelect(delegate.id)}
-                          disabled={!canSend}
+                          disabled={!canSend || sending}
                           aria-label={`Select ${delegate.first_name} ${delegate.surname}`}
-                          className="size-4 rounded border-input accent-primary disabled:cursor-not-allowed disabled:opacity-40"
+                          className="size-4 accent-primary disabled:opacity-40"
                         />
                       </td>
 
                       <td className="px-4 py-4">
-                        <div className="flex items-center gap-3">
-                          <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-muted text-xs font-bold uppercase text-muted-foreground">
-                            {delegate.first_name?.charAt(0)}
-                            {delegate.surname?.charAt(0)}
-                          </div>
-
-                          <div>
-                            <p className="font-semibold text-foreground">
-                              {delegate.first_name} {delegate.surname}
-                            </p>
-
-                            <span className="inline-flex items-center gap-1 text-xs text-emerald-700 dark:text-emerald-400">
-                              <CheckCircle2 className="size-3" />
-                              Payment confirmed
-                            </span>
-                          </div>
-                        </div>
-                      </td>
-
-                      <td className="px-4 py-4">
-                        <span className="rounded-lg border border-border bg-muted/40 px-2.5 py-1 font-mono text-xs font-medium text-foreground">
-                          {zoneById.get(delegate.zone_id) || delegate.zone_id}
+                        <p className="font-semibold">
+                          {delegate.first_name} {delegate.surname}
+                        </p>
+                        <span className="text-xs text-emerald-700 dark:text-emerald-400">
+                          Payment confirmed · Eligible
                         </span>
                       </td>
 
-                      <td className="max-w-[180px] px-4 py-4 text-muted-foreground">
+                      <td className="px-4 py-4">
+                        {zoneById.get(delegate.zone_id) || 'Unknown zone'}
+                      </td>
+
+                      <td className="px-4 py-4">
                         {delegate.designation || '—'}
                       </td>
 
                       <td className="px-4 py-4">
                         {username ? (
-                          <span className="font-mono text-xs text-foreground">
+                          <span className="font-mono text-xs">
                             @{username}
-                            {delegate.country ? (
-                              <span className="ml-1.5 font-sans text-muted-foreground">
-                                ({delegate.country})
-                              </span>
-                            ) : null}
+                            {delegate.country ? ` (${delegate.country})` : ''}
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-rose-600">
-                            <AlertCircle className="size-3.5" />
+                          <span className="text-xs text-rose-600">
                             Missing username
                           </span>
                         )}
                       </td>
 
-                      <td className="max-w-[230px] px-4 py-4">
-                        {delegate.kingspass_ticket_category ? (
-                          <div>
-                            <p className="text-xs text-foreground">
-                              {delegate.kingspass_ticket_category}
-                            </p>
-
-                            {delegate.kingspass_ticket_id ? (
-                              <p className="mt-1 font-mono text-[11px] text-muted-foreground">
-                                Ticket ID: {delegate.kingspass_ticket_id}
-                              </p>
-                            ) : (
-                              <p className="mt-1 text-[11px] text-muted-foreground">
-                                Ticket ID resolved by server
-                              </p>
-                            )}
-                          </div>
-                        ) : (
-                          <span className="text-xs text-muted-foreground">
-                            —
-                          </span>
-                        )}
+                      <td className="px-4 py-4">
+                        <p className="text-xs">
+                          {delegate.kingspass_ticket_category || 'Missing category'}
+                        </p>
+                        <p className="mt-1 font-mono text-[11px] text-muted-foreground">
+                          Ticket ID: {delegate.kingspass_ticket_id || 'Missing'}
+                        </p>
                       </td>
 
                       <td className="px-4 py-4">
                         {colours.length > 0 ? (
                           <div className="flex items-center gap-2">
-                            <div className="flex items-center -space-x-1">
+                            <div className="flex -space-x-1">
                               {colours.map((colour, index) => (
                                 <span
                                   key={`${colour}-${index}`}
-                                  className="size-4 rounded-full border-2 border-card shadow-sm"
-                                  style={{
-                                    backgroundColor: colourToCss(colour),
-                                  }}
+                                  className="size-4 rounded-full border-2 border-card"
+                                  style={{ backgroundColor: colourToCss(colour) }}
                                   title={colour}
                                 />
                               ))}
                             </div>
-
-                            <span className="text-xs font-medium text-foreground">
+                            <span className="text-xs">
                               {formatColourScheme(colours)}
                             </span>
                           </div>
-                        ) : (
-                          <span className="text-xs text-muted-foreground">
-                            —
-                          </span>
-                        )}
+                        ) : '—'}
                       </td>
 
                       <td className="px-4 py-4">
                         {latest ? (
                           <div className="space-y-1">
                             <StatusBadge status={latest.status} />
-
                             {latest.error_message && (
                               <p
-                                className="max-w-[190px] truncate text-xs text-rose-600"
+                                className="max-w-[200px] truncate text-xs text-rose-600"
                                 title={latest.error_message}
                               >
                                 {latest.error_message}
@@ -1477,7 +1116,7 @@ export default function KingsChatNotificationsPage() {
                         )}
 
                         {!canSend && !latest && (
-                          <p className="mt-1 text-[10px] text-muted-foreground">
+                          <p className="mt-1 text-[10px] text-rose-600">
                             Requirements incomplete
                           </p>
                         )}
@@ -1490,11 +1129,10 @@ export default function KingsChatNotificationsPage() {
           </div>
         )}
 
-        <div className="border-t border-border bg-muted/20 px-5 py-3 sm:px-6">
+        <div className="border-t border-border bg-muted/20 px-5 py-3">
           <p className="text-xs text-muted-foreground">
-            Only paid and King's Pass-eligible delegates are listed.
-            Existing designation, ticket classification and colour
-            assignment are not changed by submitting a request.
+            This process does not change designation, ticket classification or
+            colour assignment. It submits attendee registration requests only.
           </p>
         </div>
       </section>
@@ -1502,22 +1140,15 @@ export default function KingsChatNotificationsPage() {
       {/* RETRY FAILED */}
 
       {notificationStats.failed > 0 && (
-        <section className="flex flex-col gap-4 rounded-2xl border border-rose-200 bg-rose-50/60 p-5 dark:border-rose-900/40 dark:bg-rose-950/10 sm:flex-row sm:items-center sm:justify-between sm:p-6">
-          <div className="flex items-start gap-3">
-            <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-rose-100 dark:bg-rose-900/30">
-              <AlertCircle className="size-5 text-rose-600" />
-            </div>
-
-            <div>
-              <h3 className="font-semibold text-foreground">
-                {notificationStats.failed} latest failed request(s)
-              </h3>
-
-              <p className="mt-1 text-sm text-muted-foreground">
-                Only delegates whose latest recorded status is failed
-                and who still meet the requirements will be included.
-              </p>
-            </div>
+        <section className="flex flex-col gap-4 rounded-2xl border border-rose-200 bg-rose-50/60 p-5 dark:border-rose-900/40 dark:bg-rose-950/10 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h3 className="font-semibold">
+              {notificationStats.failed} latest failed request(s)
+            </h3>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Only delegates whose latest attempt failed and who still meet all
+              requirements will be retried.
+            </p>
           </div>
 
           <Button
@@ -1525,14 +1156,8 @@ export default function KingsChatNotificationsPage() {
             variant="outline"
             onClick={() => void retryFailed()}
             disabled={sending}
-            className="shrink-0 border-rose-300 bg-background text-rose-700 hover:bg-rose-100 dark:border-rose-900 dark:text-rose-300 dark:hover:bg-rose-950/40"
           >
-            <RefreshCw
-              className={cn(
-                'mr-2 size-4',
-                sending && 'animate-spin',
-              )}
-            />
+            <RefreshCw className="mr-2 size-4" />
             Retry latest failed
           </Button>
         </section>
@@ -1543,12 +1168,11 @@ export default function KingsChatNotificationsPage() {
       <section className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
         <div className="flex flex-col gap-3 border-b border-border p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
           <div>
-            <h2 className="font-semibold text-foreground">
+            <h2 className="font-semibold">
               Registration and notification history
             </h2>
-
             <p className="mt-1 text-sm text-muted-foreground">
-              Review recorded requests and their latest outcomes.
+              Review recorded attempts and their latest outcomes.
             </p>
           </div>
 
@@ -1559,43 +1183,19 @@ export default function KingsChatNotificationsPage() {
             onClick={() => void refreshData()}
             disabled={notifLoading}
           >
-            <RefreshCw
-              className={cn(
-                'mr-2 size-4',
-                notifLoading && 'animate-spin',
-              )}
-            />
+            <RefreshCw className={cn('mr-2 size-4', notifLoading && 'animate-spin')} />
             Refresh history
           </Button>
         </div>
 
         <div className="grid grid-cols-2 gap-px border-b border-border bg-border sm:grid-cols-4">
-          <HistoryStat
-            label="Accepted"
-            value={notificationStats.accepted}
-            tone="success"
-          />
-
-          <HistoryStat
-            label="Delivered"
-            value={notificationStats.delivered}
-            tone="success"
-          />
-
+          <HistoryStat label="Accepted" value={notificationStats.accepted} />
+          <HistoryStat label="Delivered" value={notificationStats.delivered} />
           <HistoryStat
             label="Pending / Sending"
-            value={
-              notificationStats.pending +
-              notificationStats.sending
-            }
-            tone="warning"
+            value={notificationStats.pending + notificationStats.sending}
           />
-
-          <HistoryStat
-            label="Unknown"
-            value={notificationStats.unknown}
-            tone="neutral"
-          />
+          <HistoryStat label="Unknown" value={notificationStats.unknown} />
         </div>
 
         {notifLoading ? (
@@ -1604,26 +1204,21 @@ export default function KingsChatNotificationsPage() {
             Loading request history...
           </div>
         ) : notifications.length === 0 ? (
-          <div className="flex flex-col items-center px-5 py-12 text-center">
-            <div className="mb-3 flex size-12 items-center justify-center rounded-2xl bg-muted">
-              <Clock3 className="size-5 text-muted-foreground" />
-            </div>
-
-            <p className="font-medium text-foreground">
-              No request activity yet
-            </p>
-
+          <div className="px-5 py-12 text-center">
+            <Clock3 className="mx-auto mb-3 size-7 text-muted-foreground" />
+            <p className="font-medium">No request activity yet</p>
             <p className="mt-1 text-sm text-muted-foreground">
-              Requests will appear here after the first manual submission.
+              Requests will appear here after the first submission.
             </p>
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[900px] text-sm">
+            <table className="w-full min-w-[950px] text-sm">
               <thead>
-                <tr className="border-b border-border bg-muted/30 text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                <tr className="border-b bg-muted/30 text-left text-xs text-muted-foreground">
                   <th className="px-5 py-3.5">Delegate</th>
                   <th className="px-4 py-3.5">King's Chat</th>
+                  <th className="px-4 py-3.5">Ticket ID</th>
                   <th className="px-4 py-3.5">Status</th>
                   <th className="px-4 py-3.5">Attempt</th>
                   <th className="px-4 py-3.5">Date</th>
@@ -1634,39 +1229,33 @@ export default function KingsChatNotificationsPage() {
               <tbody className="divide-y divide-border">
                 {notifications.map((notification) => {
                   const delegate = delegates.find(
-                    (item) =>
-                      item.id === notification.registration_id,
+                    (item) => item.id === notification.registration_id,
                   )
 
                   return (
-                    <tr
-                      key={notification.id}
-                      className="transition-colors hover:bg-muted/30"
-                    >
-                      <td className="px-5 py-4 font-medium text-foreground">
+                    <tr key={notification.id}>
+                      <td className="px-5 py-4 font-medium">
                         {delegate
                           ? `${delegate.first_name} ${delegate.surname}`
                           : 'Registration unavailable'}
                       </td>
-
-                      <td className="px-4 py-4 font-mono text-xs text-muted-foreground">
+                      <td className="px-4 py-4 font-mono text-xs">
                         @{normaliseUsername(notification.kcusername)}
                       </td>
-
+                      <td className="px-4 py-4 font-mono text-xs">
+                        {notification.ticket_id || '—'}
+                      </td>
                       <td className="px-4 py-4">
                         <StatusBadge status={notification.status} />
                       </td>
-
-                      <td className="px-4 py-4 text-muted-foreground">
+                      <td className="px-4 py-4">
                         #{notification.attempt_number}
                       </td>
-
                       <td className="whitespace-nowrap px-4 py-4 text-xs text-muted-foreground">
-                        {notification.sent_at
-                          ? new Date(notification.sent_at).toLocaleString()
-                          : new Date(notification.created_at).toLocaleString()}
+                        {new Date(
+                          notification.sent_at || notification.created_at,
+                        ).toLocaleString()}
                       </td>
-
                       <td className="max-w-[240px] px-4 py-4">
                         {notification.error_message ? (
                           <span
@@ -1675,11 +1264,7 @@ export default function KingsChatNotificationsPage() {
                           >
                             {notification.error_message}
                           </span>
-                        ) : (
-                          <span className="text-xs text-muted-foreground">
-                            —
-                          </span>
-                        )}
+                        ) : '—'}
                       </td>
                     </tr>
                   )
@@ -1689,12 +1274,12 @@ export default function KingsChatNotificationsPage() {
           </div>
         )}
 
-        <div className="border-t border-border bg-muted/20 px-5 py-3 sm:px-6">
+        <div className="border-t border-border bg-muted/20 px-5 py-3">
           <p className="text-xs leading-5 text-muted-foreground">
-            Showing the latest {notifications.length} attempt record(s).
-            Accepted means the API accepted the request. It does not prove
-            that the recipient received or opened a notification on their
-            device. This process does not issue the delegate's actual ticket.
+            Showing {notifications.length} attempt record(s). Accepted means
+            the API accepted the request. It does not prove the recipient
+            received or opened a notification. This process does not issue
+            the actual ticket.
           </p>
         </div>
       </section>
@@ -1719,99 +1304,69 @@ export default function KingsChatNotificationsPage() {
 
           <div className="relative mx-4 max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-3xl border border-border bg-card p-6 shadow-2xl sm:p-8">
             <div className="flex items-start gap-3">
-              <div className="flex size-10 items-center justify-center rounded-2xl bg-amber-500/10">
-                <Send className="size-5 text-amber-600" />
+              <div className="flex size-10 items-center justify-center rounded-2xl bg-primary/10">
+                <Send className="size-5 text-primary" />
               </div>
 
               <div>
-                <h2 className="text-lg font-bold text-foreground">
+                <h2 className="text-lg font-bold">
                   Confirm King's Pass requests
                 </h2>
-
                 <p className="mt-1 text-sm leading-6 text-muted-foreground">
-                  You are about to submit attendee registration requests
-                  for {selectedCount} delegate{selectedCount === 1 ? '' : 's'}.
-                  Each request uses the delegate's King's Chat username
-                  and assigned ticket category.
+                  You are about to submit attendee registration requests for
+                  {` ${selectedCount} `}
+                  delegate{selectedCount === 1 ? '' : 's'}.
                 </p>
-
                 <p className="mt-2 text-xs leading-5 text-amber-700 dark:text-amber-300">
-                  The backend may also submit a ticket-level custom
-                  notification request. That notification is not proof
-                  of individual delivery, and this process does not
-                  issue the actual ticket.
+                  API acceptance does not confirm notification delivery and
+                  does not issue the actual ticket.
                 </p>
               </div>
             </div>
 
-            <div className="mt-6 max-h-96 overflow-y-auto rounded-xl border border-border bg-muted/50 p-4">
-              <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                Selected delegates
-              </p>
-
-              <div className="space-y-2">
-                {selectedDelegates.map((delegate) => (
-                  <div
-                    key={delegate.id}
-                    className="flex items-start gap-3 rounded-lg border border-border/60 bg-background/50 px-3 py-2"
-                  >
-                    <div className="flex size-6 shrink-0 items-center justify-center rounded-xl bg-primary/10">
-                      <User className="size-4 text-primary" />
-                    </div>
-
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-medium text-foreground">
-                        {delegate.first_name} {delegate.surname}
-                      </p>
-
-                      <p className="truncate text-xs text-muted-foreground">
-                        {zoneById.get(delegate.zone_id) || delegate.zone_id}
-                        {' · '}
-                        {delegate.designation || '—'}
-                        {' · '}
-                        @{normaliseUsername(delegate.kingschat_username)}
-                        {delegate.country ? ` · ${delegate.country}` : ''}
-                      </p>
-
-                      <p className="mt-1 text-xs text-muted-foreground">
-                        {delegate.kingspass_ticket_category}
-                        {delegate.kingspass_ticket_id
-                          ? ` · Ticket ID ${delegate.kingspass_ticket_id}`
-                          : ' · Ticket ID resolved by server'}
-                      </p>
-
-                      <div className="mt-1 flex items-center gap-1">
-                        {(delegate.kingspass_colour_scheme ?? []).map(
-                          (colour, index) => (
-                            <span
-                              key={`${colour}-${index}`}
-                              className="size-2.5 shrink-0 rounded-full border border-border/60"
-                              style={{
-                                backgroundColor: colourToCss(colour),
-                              }}
-                              title={colour}
-                            />
-                          ),
-                        )}
-
-                        <span className="ml-1 text-[10px] text-muted-foreground">
-                          {formatColourScheme(
-                            delegate.kingspass_colour_scheme ?? [],
-                          )}
-                        </span>
-                      </div>
-                    </div>
+            <div className="mt-6 max-h-96 space-y-2 overflow-y-auto rounded-xl border border-border bg-muted/40 p-4">
+              {selectedDelegates.map((delegate) => (
+                <div
+                  key={delegate.id}
+                  className="rounded-lg border border-border bg-background px-3 py-3"
+                >
+                  <p className="text-sm font-medium">
+                    {delegate.first_name} {delegate.surname}
+                  </p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {zoneById.get(delegate.zone_id) || 'Unknown zone'}
+                    {' · '}
+                    {delegate.designation || '—'}
+                    {' · '}
+                    @{normaliseUsername(delegate.kingschat_username)}
+                  </p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {delegate.kingspass_ticket_category}
+                    {' · Ticket ID '}
+                    {delegate.kingspass_ticket_id}
+                  </p>
+                  <div className="mt-2 flex items-center gap-2">
+                    {(delegate.kingspass_colour_scheme ?? []).map((colour, index) => (
+                      <span
+                        key={`${colour}-${index}`}
+                        className="size-3 rounded-full border border-border"
+                        style={{ backgroundColor: colourToCss(colour) }}
+                        title={colour}
+                      />
+                    ))}
+                    <span className="text-[10px] text-muted-foreground">
+                      {formatColourScheme(delegate.kingspass_colour_scheme ?? [])}
+                    </span>
                   </div>
-                ))}
-              </div>
+                </div>
+              ))}
             </div>
 
-            <div className="mt-6 flex items-center justify-end gap-3">
+            <div className="mt-6 flex justify-end gap-3">
               <Button
                 type="button"
                 variant="outline"
                 onClick={() => setConfirmOpen(false)}
-                className="h-10 px-5"
                 disabled={sending}
               >
                 Cancel
@@ -1821,7 +1376,6 @@ export default function KingsChatNotificationsPage() {
                 type="button"
                 onClick={() => void sendInvitations()}
                 disabled={sending || selectedCount === 0}
-                className="h-10 px-6"
               >
                 {sending ? (
                   <>
@@ -1831,7 +1385,7 @@ export default function KingsChatNotificationsPage() {
                 ) : (
                   <>
                     <Send className="mr-2 size-4" />
-                    Confirm and Submit
+                    Confirm and submit
                   </>
                 )}
               </Button>
@@ -1850,82 +1404,14 @@ export default function KingsChatNotificationsPage() {
 function StatCard({
   title,
   value,
-  icon: Icon,
-  tone,
 }: {
   title: string
   value: number
-  icon: LucideIcon
-  tone: 'primary' | 'success' | 'warning' | 'info' | 'danger'
 }) {
-  const styles = {
-    primary: {
-      icon: 'bg-primary/10 text-primary',
-      value: 'text-foreground',
-    },
-    success: {
-      icon: 'bg-emerald-500/10 text-emerald-600',
-      value: 'text-emerald-700 dark:text-emerald-400',
-    },
-    warning: {
-      icon: 'bg-amber-500/10 text-amber-600',
-      value: 'text-amber-700 dark:text-amber-400',
-    },
-    info: {
-      icon: 'bg-blue-500/10 text-blue-600',
-      value: 'text-blue-700 dark:text-blue-400',
-    },
-    danger: {
-      icon: 'bg-rose-500/10 text-rose-600',
-      value: 'text-rose-700 dark:text-rose-400',
-    },
-  }
-
-  const [flash, setFlash] = useState(false)
-  const previousValue = useRef(value)
-
-  useEffect(() => {
-    if (previousValue.current !== value) {
-      previousValue.current = value
-      setFlash(true)
-
-      const timeout = setTimeout(() => {
-        setFlash(false)
-      }, 800)
-
-      return () => clearTimeout(timeout)
-    }
-  }, [value])
-
   return (
-    <div
-      className={cn(
-        'rounded-2xl border border-border bg-card p-4 shadow-sm transition-all duration-300 hover:shadow-md',
-        flash && 'ring-2 ring-primary/30 bg-primary/[0.03]',
-      )}
-    >
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-xs font-medium leading-5 text-muted-foreground">
-          {title}
-        </p>
-
-        <div
-          className={cn(
-            'flex size-9 shrink-0 items-center justify-center rounded-xl',
-            styles[tone].icon,
-          )}
-        >
-          <Icon className="size-4" />
-        </div>
-      </div>
-
-      <p
-        className={cn(
-          'mt-3 text-2xl font-bold tracking-tight tabular-nums transition-all duration-300',
-          styles[tone].value,
-          flash && 'scale-110',
-        )}
-      >
+    <div className="rounded-2xl border border-border bg-card p-4 shadow-sm">
+      <p className="text-xs font-medium text-muted-foreground">{title}</p>
+      <p className="mt-2 text-2xl font-bold tabular-nums">
         {value.toLocaleString()}
       </p>
     </div>
@@ -1939,30 +1425,14 @@ function StatCard({
 function HistoryStat({
   label,
   value,
-  tone,
 }: {
   label: string
   value: number
-  tone: 'success' | 'warning' | 'neutral'
 }) {
-  const valueStyle = {
-    success: 'text-emerald-700 dark:text-emerald-400',
-    warning: 'text-amber-700 dark:text-amber-400',
-    neutral: 'text-foreground',
-  }
-
   return (
     <div className="bg-card px-5 py-4">
-      <p className="text-xs text-muted-foreground">
-        {label}
-      </p>
-
-      <p
-        className={cn(
-          'mt-1 text-xl font-bold tabular-nums',
-          valueStyle[tone],
-        )}
-      >
+      <p className="text-xs text-muted-foreground">{label}</p>
+      <p className="mt-1 text-xl font-bold tabular-nums">
         {value.toLocaleString()}
       </p>
     </div>
@@ -1974,6 +1444,8 @@ function HistoryStat({
 // ------------------------------------------------------------
 
 function StatusBadge({ status }: { status: string }) {
+  const normalised = status.toLowerCase()
+
   const styles: Record<string, string> = {
     accepted:
       'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900/50 dark:bg-emerald-950/30 dark:text-emerald-400',
@@ -1996,31 +1468,17 @@ function StatusBadge({ status }: { status: string }) {
     pending: 'Pending',
     sending: 'Sending',
     unknown: 'Unknown outcome',
+    skipped: 'Skipped',
   }
 
   return (
     <span
       className={cn(
         'inline-flex items-center rounded-full border px-2.5 py-1 text-[11px] font-semibold',
-        styles[status] ?? styles.unknown,
+        styles[normalised] ?? styles.unknown,
       )}
     >
-      <span
-        className={cn(
-          'mr-1.5 size-1.5 rounded-full',
-          status === 'accepted' || status === 'delivered'
-            ? 'bg-emerald-500'
-            : status === 'failed'
-              ? 'bg-rose-500'
-              : status === 'pending'
-                ? 'bg-amber-500'
-                : status === 'sending'
-                  ? 'animate-pulse bg-blue-500'
-                  : 'bg-slate-500',
-        )}
-      />
-
-      {labels[status] ?? status}
+      {labels[normalised] ?? status}
     </span>
   )
 }

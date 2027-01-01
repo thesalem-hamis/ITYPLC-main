@@ -23,6 +23,65 @@ function json(body: unknown, status = 200): Response {
   });
 }
 
+async function sha256Hex(value: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+async function createInvitationDirect(
+  admin: ReturnType<typeof createClient>,
+  zoneId: string,
+  email: string,
+  displayName: string,
+  expiresAt: string,
+  actorId: string,
+): Promise<string> {
+  const { data: zone, error: zoneError } = await admin
+    .from("zones")
+    .select("id")
+    .eq("id", zoneId)
+    .eq("is_active", true)
+    .eq("is_activated", true)
+    .maybeSingle();
+  if (zoneError) throw zoneError;
+  if (!zone) throw new Error("Zone does not exist, is inactive, or is not activated yet");
+
+  const { error: invalidateError } = await admin
+    .from("zone_activation_codes")
+    .update({ used_at: new Date().toISOString() })
+    .eq("zone_id", zoneId)
+    .eq("kind", "staff_invitation")
+    .eq("email", email.toLowerCase())
+    .is("used_at", null);
+  if (invalidateError) throw invalidateError;
+
+  const bytes = new Uint8Array(32);
+  crypto.getRandomValues(bytes);
+  const code = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+  const codeHash = await sha256Hex(code);
+
+  const { error: insertError } = await admin.from("zone_activation_codes").insert({
+    zone_id: zoneId,
+    email: email.toLowerCase(),
+    display_name: displayName || null,
+    kind: "staff_invitation",
+    code_hash: codeHash,
+    expires_at: expiresAt,
+  });
+  if (insertError) throw insertError;
+
+  const { error: auditError } = await admin.from("audit_logs").insert({
+    actor_id: actorId,
+    action: "staff.invited",
+    entity_type: "zone",
+    entity_id: zoneId,
+    metadata: { email: email.toLowerCase() },
+  });
+  if (auditError) throw auditError;
+
+  return code;
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS_HEADERS });
   if (req.method !== "POST") return json({ error: "Method not allowed." }, 405);
@@ -81,10 +140,29 @@ Deno.serve(async (req: Request) => {
     p_actor_id: userData.user.id,
   });
 
-  if (error || !data) {
-    console.error("[staff-invite] rpc failed:", error?.message);
-    return json({ error: error?.message ?? "Could not create the invitation." }, 400);
+  let code = data;
+  let rpcError = error;
+
+  if (rpcError && /gen_random_bytes/.test(rpcError.message)) {
+    try {
+      code = await createInvitationDirect(
+        admin,
+        zoneId,
+        email,
+        displayName,
+        expiresAt,
+        userData.user.id,
+      );
+      rpcError = null;
+    } catch (directError) {
+      rpcError = directError as Error;
+    }
   }
 
-  return json({ ok: true, code: data, email, expiresAt }, 201);
+  if (rpcError || !code) {
+    console.error("[staff-invite] rpc failed:", rpcError?.message);
+    return json({ error: rpcError?.message ?? "Could not create the invitation." }, 400);
+  }
+
+  return json({ ok: true, code, email, expiresAt }, 201);
 });

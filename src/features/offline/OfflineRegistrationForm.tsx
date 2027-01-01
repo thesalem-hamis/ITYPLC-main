@@ -2,6 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation } from '@tanstack/react-query'
 import { ArrowUpRight, CheckCircle2, Loader2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { Controller, useForm } from 'react-hook-form'
 import PhoneInput from 'react-phone-number-input'
 import 'react-phone-number-input/style.css'
@@ -15,7 +16,7 @@ import { requestHandbookUrl } from '@/features/publications/api'
 import { consentStatement } from '@/lib/site-content'
 import { AGE_RANGES, DESIGNATIONS, TITLES } from '@/types/domain'
 
-import { getHandbookToken, setHandbookToken } from '@/features/registration/handbookAccess'
+import { setHandbookToken } from '@/features/registration/handbookAccess'
 import { useZones } from '@/features/registration/useZones'
 
 import { registerOffline } from './api'
@@ -117,7 +118,7 @@ export function OfflineRegistrationForm() {
   const [handbookMessage, setHandbookMessage] = useState<string | null>(null)
 
   const handleDownload = async () => {
-    const token = registration?.handbookToken ?? getHandbookToken()
+    const token = registration?.handbookToken ?? null
     if (!token) {
       setHandbookMessage('A handbook access link is not available for this registration. Please contact support.')
       return
@@ -153,7 +154,7 @@ export function OfflineRegistrationForm() {
   }, [mutation.isSuccess])
 
   if (mutation.isSuccess) {
-    const handbookToken = registration?.handbookToken ?? getHandbookToken()
+    const handbookToken = registration?.handbookToken ?? null
 
     return (
       <GlassCard className="mx-auto w-full max-w-2xl rounded-3xl border border-border/60 bg-card p-7 shadow-xl shadow-black/5 backdrop-blur-xl dark:border-white/10 dark:bg-[#11141c] sm:p-10">
@@ -196,6 +197,10 @@ export function OfflineRegistrationForm() {
           Payment is made through your Zone. Once you are marked as paid, our resolution
           team can confirm you with your name, phone number and zone.
         </p>
+
+        <div className="mt-6 flex justify-center">
+          <ButtonLink to={paths.public.offlineConfirmation}>Check your attendance status</ButtonLink>
+        </div>
 
         <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
           <ButtonLink to={paths.public.home}>Back to home</ButtonLink>
@@ -563,7 +568,11 @@ export function OfflineRegistrationForm() {
           </button>
 
           <p className="mt-3 text-center text-xs leading-5 text-muted-foreground">
-            Please review your details before submitting your registration.
+            Please review your details before submitting your registration.{' '}
+            <Link to={paths.public.offlineConfirmation} className="font-semibold text-primary underline underline-offset-4 dark:text-white">
+              Already registered? Confirm your attendance
+            </Link>
+            .
           </p>
         </div>
       </form>

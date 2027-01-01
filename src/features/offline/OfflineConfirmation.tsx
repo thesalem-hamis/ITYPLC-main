@@ -1,5 +1,5 @@
-import { useMutation } from '@tanstack/react-query'
-import { CheckCircle2, Loader2, Search } from 'lucide-react'
+import { useMutation, useQuery } from '@tanstack/react-query'
+import { CheckCircle2, Loader2, RefreshCw, Search } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import PhoneInput from 'react-phone-number-input'
@@ -26,8 +26,19 @@ const emptyForm = { firstName: '', surname: '', phone: '', zoneId: '' }
 const formatTime = (iso: string) =>
   new Date(iso).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' })
 
-function DelegateResult({ delegate, credentials }: { delegate: OfflineDelegate; credentials: DelegateCredentials }) {
-  const confirm = useMutation({ mutationFn: () => confirmDelegate(credentials, delegate.id) })
+function DelegateResult({
+  delegate,
+  credentials,
+  onConfirmed,
+}: {
+  delegate: OfflineDelegate
+  credentials: DelegateCredentials
+  onConfirmed: () => void
+}) {
+  const confirm = useMutation({
+    mutationFn: () => confirmDelegate(credentials, delegate.id),
+    onSuccess: onConfirmed,
+  })
   const expiresAt = confirm.data?.expiresAt ?? delegate.expires_at
 
   return (
@@ -69,14 +80,24 @@ export function OfflineConfirmation() {
   const zones = useZones()
   const [form, setForm] = useState(emptyForm)
   const [hint, setHint] = useState('')
-  const search = useMutation({ mutationFn: findDelegate })
-  const results = search.data?.results
+  const [credentials, setCredentials] = useState<DelegateCredentials | null>(null)
+
+  const resultsQuery = useQuery({
+    queryKey: ['offline-delegates', credentials],
+    queryFn: () => findDelegate(credentials!),
+    enabled: credentials !== null,
+    refetchInterval: 10_000,
+    refetchOnWindowFocus: true,
+  })
+
+  const results = resultsQuery.data?.results
+  const searching = resultsQuery.isFetching && !resultsQuery.data
 
   // Any edit clears the previous result, so a name never sits beside different details.
   const update = (change: Partial<typeof emptyForm>) => {
     setForm((current) => ({ ...current, ...change }))
     setHint('')
-    search.reset()
+    setCredentials(null)
   }
 
   const submit = () => {
@@ -84,7 +105,8 @@ export function OfflineConfirmation() {
     const surname = form.surname.trim()
     if (!firstName || !surname) return setHint('Enter both your first name and surname.')
     if (form.phone.replace(/\D/g, '').length < 7) return setHint('Enter your full phone number.')
-    search.mutate({ fullName: `${firstName} ${surname}`, phone: form.phone, zoneId: form.zoneId })
+    setHint('')
+    setCredentials({ fullName: `${firstName} ${surname}`, phone: form.phone, zoneId: form.zoneId })
   }
 
   return (
@@ -138,12 +160,14 @@ export function OfflineConfirmation() {
             )}
           </FormField>
 
-          {(hint || search.error) && (
-            <p role="alert" className="text-sm font-medium text-destructive">{hint || search.error?.message}</p>
+          {(hint || resultsQuery.error) && (
+            <p role="alert" className="text-sm font-medium text-destructive">
+              {hint || resultsQuery.error?.message}
+            </p>
           )}
 
-          <button type="submit" className={buttonClass} disabled={search.isPending}>
-            {search.isPending ? <Loader2 size={16} className="animate-spin" aria-hidden /> : <Search size={16} aria-hidden />}
+          <button type="submit" className={buttonClass} disabled={searching}>
+            {searching ? <Loader2 size={16} className="animate-spin" aria-hidden /> : <Search size={16} aria-hidden />}
             Search Delegate
           </button>
         </form>
@@ -156,11 +180,33 @@ export function OfflineConfirmation() {
         </p>
       )}
 
-      {search.variables && results && results.length > 0 && (
+      {credentials && results && results.length > 0 && (
         <>
+          <div className="flex items-center justify-between gap-3">
+            <p className="inline-flex items-center gap-2 text-xs font-medium text-muted-foreground">
+              <span className="relative flex size-2">
+                <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-500 opacity-75" />
+                <span className="relative inline-flex size-2 rounded-full bg-emerald-500" />
+              </span>
+              Live status
+            </p>
+            <button
+              type="button"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary underline underline-offset-4 dark:text-white"
+              onClick={() => void resultsQuery.refetch()}
+            >
+              <RefreshCw size={12} aria-hidden />
+              Refresh
+            </button>
+          </div>
           <ul className="grid gap-3">
             {results.map((delegate) => (
-              <DelegateResult key={delegate.id} delegate={delegate} credentials={search.variables} />
+              <DelegateResult
+                key={delegate.id}
+                delegate={delegate}
+                credentials={credentials}
+                onConfirmed={() => void resultsQuery.refetch()}
+              />
             ))}
           </ul>
           <button type="button" onClick={() => update(emptyForm)} className="text-sm font-semibold text-primary underline underline-offset-4 dark:text-white">
