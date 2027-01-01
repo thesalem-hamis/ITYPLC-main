@@ -4,8 +4,14 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 
 const SITE_URL = Deno.env.get("SITE_URL")?.trim();
 
+const PRODUCTION_ORIGINS = [
+  "https://www.ityplc.org",
+  "https://ityplc.org",
+];
+
 const CORS_ORIGINS = [
   SITE_URL?.replace(/\/+$/, ""),
+  ...PRODUCTION_ORIGINS,
   "http://localhost:5173",
   "http://127.0.0.1:5173",
 ].filter((origin): origin is string => Boolean(origin));

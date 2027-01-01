@@ -4,7 +4,16 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const SITE_URL = Deno.env.get("SITE_URL")?.trim().replace(/\/+$/, "");
-const ORIGINS = [SITE_URL, "http://localhost:5173", "http://127.0.0.1:5173"];
+const PRODUCTION_ORIGINS = [
+  "https://www.ityplc.org",
+  "https://ityplc.org",
+];
+const ORIGINS = [
+  SITE_URL,
+  ...PRODUCTION_ORIGINS,
+  "http://localhost:5173",
+  "http://127.0.0.1:5173",
+].filter((origin): origin is string => Boolean(origin));
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const NOT_PAID_MESSAGE =
   "Sorry, you haven’t yet been paid for. Kindly contact your Zonal Manager! Thank you!";
