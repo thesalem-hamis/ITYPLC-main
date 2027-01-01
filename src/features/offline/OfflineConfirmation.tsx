@@ -1,0 +1,173 @@
+import { useMutation } from '@tanstack/react-query'
+import { CheckCircle2, Loader2, Search } from 'lucide-react'
+import { useState } from 'react'
+import { Link } from 'react-router-dom'
+import PhoneInput from 'react-phone-number-input'
+import 'react-phone-number-input/style.css'
+
+import { paths } from '@/app/router/paths'
+import { Input, Select } from '@/components/forms/controls'
+import { FormField } from '@/components/forms/FormField'
+import { GlassCard } from '@/components/shared/GlassCard'
+import { useZones } from '@/features/registration/useZones'
+
+import { confirmDelegate, findDelegate, type DelegateCredentials, type OfflineDelegate } from './api'
+
+const buttonClass =
+  'inline-flex h-12 items-center justify-center gap-2 rounded-full bg-primary px-6 text-sm font-bold text-primary-foreground hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-60'
+
+// Same dark colours as the registration form.
+const cardClass = 'dark:border-white/10 dark:bg-[#11141c] dark:shadow-black/40'
+const fieldClass = 'dark:border-white/25 dark:bg-white/[0.045] dark:text-white'
+const selectClass = 'dark:border-white/25 dark:bg-[#191c25] dark:text-white'
+
+const emptyForm = { firstName: '', surname: '', phone: '', zoneId: '' }
+
+const formatTime = (iso: string) =>
+  new Date(iso).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' })
+
+function DelegateResult({ delegate, credentials }: { delegate: OfflineDelegate; credentials: DelegateCredentials }) {
+  const confirm = useMutation({ mutationFn: () => confirmDelegate(credentials, delegate.id) })
+  const expiresAt = confirm.data?.expiresAt ?? delegate.expires_at
+
+  return (
+    <li>
+      <GlassCard className={`grid gap-4 text-center ${cardClass}`}>
+        <div>
+          <p className="text-2xl font-bold">
+            {delegate.title} {delegate.first_name} {delegate.surname}
+          </p>
+          <p className="text-sm text-muted-foreground">
+            {[delegate.zone_name, delegate.designation].filter(Boolean).join(', ')}
+          </p>
+        </div>
+
+        {!delegate.paid ? (
+          <p role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm font-medium text-destructive">
+            Sorry, you haven’t yet been paid for. Kindly contact your Zonal Manager! Thank you!
+          </p>
+        ) : expiresAt ? (
+          <p role="status" className="flex items-center justify-center gap-2 font-semibold text-emerald-700 dark:text-emerald-400">
+            <CheckCircle2 aria-hidden className="size-7 shrink-0" />
+            Attendance confirmed until {formatTime(expiresAt)}
+          </p>
+        ) : (
+          <>
+            <button type="button" className={buttonClass} disabled={confirm.isPending} onClick={() => confirm.mutate()}>
+              <CheckCircle2 aria-hidden className="size-5" />
+              {confirm.isPending ? 'Confirming…' : 'Confirm attendance'}
+            </button>
+            {confirm.error && <p role="alert" className="text-sm text-destructive">{confirm.error.message}</p>}
+          </>
+        )}
+      </GlassCard>
+    </li>
+  )
+}
+
+export function OfflineConfirmation() {
+  const zones = useZones()
+  const [form, setForm] = useState(emptyForm)
+  const [hint, setHint] = useState('')
+  const search = useMutation({ mutationFn: findDelegate })
+  const results = search.data?.results
+
+  // Any edit clears the previous result, so a name never sits beside different details.
+  const update = (change: Partial<typeof emptyForm>) => {
+    setForm((current) => ({ ...current, ...change }))
+    setHint('')
+    search.reset()
+  }
+
+  const submit = () => {
+    const firstName = form.firstName.trim()
+    const surname = form.surname.trim()
+    if (!firstName || !surname) return setHint('Enter both your first name and surname.')
+    if (form.phone.replace(/\D/g, '').length < 7) return setHint('Enter your full phone number.')
+    search.mutate({ fullName: `${firstName} ${surname}`, phone: form.phone, zoneId: form.zoneId })
+  }
+
+  return (
+    <div className="mx-auto grid w-full max-w-md gap-6">
+      <div className="text-center">
+        <h1 className="text-2xl font-bold sm:text-3xl">Offline Attendance Confirmation</h1>
+        <p className="mt-2 text-sm text-muted-foreground">
+          Enter the details you registered with.
+        </p>
+      </div>
+
+      <GlassCard className={cardClass}>
+        <form className="grid gap-5" onSubmit={(e) => { e.preventDefault(); submit() }}>
+          <FormField id="firstName" label="First name">
+            {(field) => (
+              <Input {...field} className={fieldClass} required maxLength={60} autoComplete="off" placeholder="Enter your first name" value={form.firstName}
+                onChange={(e) => update({ firstName: e.target.value })} />
+            )}
+          </FormField>
+          <FormField id="surname" label="Surname">
+            {(field) => (
+              <Input {...field} className={fieldClass} required maxLength={60} autoComplete="off" placeholder="Enter your surname" value={form.surname}
+                onChange={(e) => update({ surname: e.target.value })} />
+            )}
+          </FormField>
+          <FormField id="phone" label="Phone number">
+            {(field) => (
+              <PhoneInput
+                international
+                defaultCountry="NG"
+                id={field.id}
+                value={form.phone || undefined}
+                onChange={(value) => update({ phone: value ?? '' })}
+                autoComplete="off"
+                placeholder="Enter your phone number"
+                className="registration-phone"
+                numberInputProps={{
+                  className:
+                    'h-12 w-full rounded-xl border border-foreground/25 bg-background px-4 text-sm outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 ' + fieldClass,
+                }}
+              />
+            )}
+          </FormField>
+          <FormField id="zone" label="Zone" error={zones.isError ? 'We could not load the zones. Refresh the page.' : undefined}>
+            {(field) => (
+              <Select {...field} className={selectClass} required value={form.zoneId} disabled={zones.isPending || zones.isError}
+                onChange={(e) => update({ zoneId: e.target.value })}>
+                <option value="">{zones.isPending ? 'Loading zones…' : 'Select your zone'}</option>
+                {zones.data?.map((zone) => <option key={zone.id} value={zone.id}>{zone.name}</option>)}
+              </Select>
+            )}
+          </FormField>
+
+          {(hint || search.error) && (
+            <p role="alert" className="text-sm font-medium text-destructive">{hint || search.error?.message}</p>
+          )}
+
+          <button type="submit" className={buttonClass} disabled={search.isPending}>
+            {search.isPending ? <Loader2 size={16} className="animate-spin" aria-hidden /> : <Search size={16} aria-hidden />}
+            Search Delegate
+          </button>
+        </form>
+      </GlassCard>
+
+      {results?.length === 0 && (
+        <p role="status" className="text-center text-sm text-muted-foreground">
+          We couldn’t find you. Check your name, phone number and zone, or{' '}
+          <Link to={paths.public.registerOffline} className="font-semibold text-primary underline dark:text-white">register here</Link>.
+        </p>
+      )}
+
+      {search.variables && results && results.length > 0 && (
+        <>
+          <ul className="grid gap-3">
+            {results.map((delegate) => (
+              <DelegateResult key={delegate.id} delegate={delegate} credentials={search.variables} />
+            ))}
+          </ul>
+          <button type="button" onClick={() => update(emptyForm)} className="text-sm font-semibold text-primary underline underline-offset-4 dark:text-white">
+            Check another delegate
+          </button>
+        </>
+      )}
+    </div>
+  )
+}
