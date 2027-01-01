@@ -55,7 +55,7 @@ returns boolean
 language sql
 stable
 security definer
-set search_path = ''
+set search_path = 'public, extensions'
 as $$
   select exists (
     select 1
@@ -84,7 +84,7 @@ create or replace function public.claim_zone_activation(
 returns table (success boolean, zone_id uuid, error text)
 language plpgsql
 security definer
-set search_path = ''
+set search_path = 'public, extensions'
 as $$
 declare
   v_code public.zone_activation_codes%rowtype;
@@ -178,7 +178,7 @@ create or replace function public.invite_zone_staff(
 returns text
 language plpgsql
 security definer
-set search_path = ''
+set search_path = 'public, extensions'
 as $$
 declare
   generated_code text;
@@ -217,7 +217,7 @@ begin
     and lower(email) = lower(trim(p_email))
     and used_at is null;
 
-  generated_code := encode(gen_random_bytes(32), 'hex');
+  generated_code := replace(gen_random_uuid()::text, '-', '') || replace(gen_random_uuid()::text, '-', '');
 
   insert into public.zone_activation_codes (
     zone_id, email, display_name, kind, code_hash, expires_at
@@ -251,7 +251,7 @@ create or replace function public.claim_staff_invitation(
 returns table (success boolean, zone_id uuid, error text)
 language plpgsql
 security definer
-set search_path = ''
+set search_path = 'public, extensions'
 as $$
 declare
   v_code public.zone_activation_codes%rowtype;
@@ -337,7 +337,7 @@ create or replace function public.set_staff_active(
 returns void
 language plpgsql
 security definer
-set search_path = ''
+set search_path = 'public, extensions'
 as $$
 declare
   v_zone uuid;
@@ -392,7 +392,7 @@ returns table (
 )
 language plpgsql
 security definer
-set search_path = ''
+set search_path = 'public, extensions'
 as $$
 begin
   if not public.is_hq_admin()
@@ -426,7 +426,7 @@ returns table (
 )
 language plpgsql
 security definer
-set search_path = ''
+set search_path = 'public, extensions'
 as $$
 begin
   if not public.is_hq_admin() then
@@ -468,7 +468,7 @@ create or replace function public.issue_zone_activation_code(
 returns text
 language plpgsql
 security definer
-set search_path = ''
+set search_path = 'public, extensions'
 as $$
 declare
   generated_code text;
@@ -503,7 +503,7 @@ begin
     and kind = 'zone_activation'
     and used_at is null;
 
-  generated_code := encode(gen_random_bytes(32), 'hex');
+  generated_code := replace(gen_random_uuid()::text, '-', '') || replace(gen_random_uuid()::text, '-', '');
 
   insert into public.zone_activation_codes (
     zone_id, email, kind, code_hash, expires_at

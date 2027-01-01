@@ -65,3 +65,11 @@ verify_jwt = true
 # KingsPass reminder emails require a signed-in HQ admin (validated inside the function).
 [functions.send-kingspass-reminder]
 verify_jwt = true
+
+# Offline (no KingsChat) registration: public, like `register`.
+[functions.register-offline]
+verify_jwt = false
+
+# Resolution-team search/confirm: protected by the OFFLINE_TEAM_PASSCODE secret.
+[functions.offline-confirmation]
+verify_jwt = false

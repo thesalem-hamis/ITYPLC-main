@@ -199,6 +199,30 @@ export function PublicNavbar() {
             </NavLink>
           ))}
         </nav>
+
+        <div className="border-t border-border px-6 py-4">
+          <p className="px-1 pb-2 text-xs font-bold uppercase tracking-[0.18em] text-muted-foreground">
+            Without KingsChat
+          </p>
+          <Link
+            to={paths.public.registerOffline}
+            onClick={closeMenu}
+            tabIndex={menuOpen ? 0 : -1}
+            className="flex items-center justify-between rounded-xl px-1 py-2 font-display text-base font-semibold transition-colors hover:bg-accent"
+          >
+            Register offline
+            <ArrowUpRight size={16} className="text-muted-foreground" />
+          </Link>
+          <Link
+            to={paths.public.offlineConfirmation}
+            onClick={closeMenu}
+            tabIndex={menuOpen ? 0 : -1}
+            className="flex items-center justify-between rounded-xl px-1 py-2 font-display text-base font-semibold transition-colors hover:bg-accent"
+          >
+            Confirm attendance
+            <ArrowUpRight size={16} className="text-muted-foreground" />
+          </Link>
+        </div>
       </div>
     </header>
   )

@@ -23,6 +23,8 @@ import ZonePaymentsPage from '@/pages/zone/ZonePaymentsPage'
 import GalleryPage from '@/pages/public/GalleryPage'
 import ZoneAddDelegatePage from '@/pages/zone/ZoneAddDelegatePage'
 import TicketPage from '@/pages/public/TicketPage'
+import OfflineRegistrationPage from '@/pages/public/OfflineRegistrationPage'
+import OfflineConfirmationPage from '@/pages/public/OfflineConfirmationPage'
 import KingsPassPage from '@/pages/admin/KingsPassPage'
 import KingsChatNotificationsPage from '@/pages/admin/KingsChatNotificationsPage'
 import DelegateTargetsPage from '@/pages/admin/DelegateTargetsPage'
@@ -41,6 +43,8 @@ export const router = createBrowserRouter([
       { path: '/faqs', element: <FAQsPage /> },
       { path: '/contact', element: <ContactPage /> },
       { path: '/register', element: <RegistrationPage /> },
+      { path: '/registrationoffline', element: <OfflineRegistrationPage /> },
+      { path: '/offlineconfirmation', element: <OfflineConfirmationPage /> },
       { path: '/ticket/:token', element: <TicketPage /> },
     ],
   },
