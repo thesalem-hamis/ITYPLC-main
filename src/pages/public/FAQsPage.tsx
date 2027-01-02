@@ -17,7 +17,7 @@ type FAQGroup = {
 
 const feeCategories = [
   { label: 'Zonal Managers', fee: 25 },
-  { label: 'LoveWorld Graduate Network Coordinators/Leaders', fee: 25 },
+  { label: 'Loveworld Graduate Regional Coordinator', fee: 25 }, { label: 'Loveworld Graduate Zonal Coordinator', fee: 25 }, { label: 'Loveworld Graduate Group Coordinator', fee: 10 }, { label: 'Loveworld Graduate Church Coordinator', fee: 10 }, { label: 'Loveworld Graduate Network Leader', fee: 5 },
   { label: 'Inner City Missions for Youth Coordinators/Leaders', fee: 25 },
   { label: 'Group Pastors / Teens & Youth Church Pastors and Coordinators', fee: 20 },
   { label: 'TeeVo Club Presidents/Royalties Fellowship Leaders/Cell Leaders', fee: 10 },

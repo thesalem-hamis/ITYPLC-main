@@ -31,7 +31,12 @@ export const DESIGNATIONS = [
   'TeeVo Club Leader/Executive',
   'Royalties Fellowship Leader',
   'Cell Leader',
-  'Nominated Delegate'
+  'Nominated Delegate',
+  'Loveworld Graduate Regional Coordinator',
+  'Loveworld Graduate Zonal Coordinator',
+  'Loveworld Graduate Group Coordinator',
+  'Loveworld Graduate Church Coordinator',
+  'Loveworld Graduate Network Leader',
 ] as const
 export type Designation = (typeof DESIGNATIONS)[number]
 

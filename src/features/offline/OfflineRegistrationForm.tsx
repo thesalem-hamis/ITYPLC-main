@@ -4,6 +4,7 @@ import { ArrowUpRight, CheckCircle2, Loader2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Controller, useForm } from 'react-hook-form'
+import * as flags from 'country-flag-icons/react/3x2'
 import PhoneInput from 'react-phone-number-input'
 import 'react-phone-number-input/style.css'
 
@@ -352,6 +353,7 @@ export function OfflineRegistrationForm() {
                   <PhoneInput
                     international
                     defaultCountry="NG"
+                    flags={flags}
                     value={field.value || undefined}
                     onChange={(value) => field.onChange(value ?? '')}
                     onBlur={field.onBlur}
@@ -468,6 +470,7 @@ export function OfflineRegistrationForm() {
                     <PhoneInput
                       international
                       defaultCountry="NG"
+                      flags={flags}
                       value={field.value || undefined}
                       onChange={(value) => field.onChange(value ?? '')}
                       onBlur={field.onBlur}
