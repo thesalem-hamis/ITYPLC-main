@@ -28,7 +28,7 @@ interface ZoneLookup {
   hasPendingActivation?: boolean
 }
 
-type Step = 'zone' | 'activate' | 'credentials' | 'forgot' | 'reset'
+type Step = 'zone' | 'activate' | 'credentials' | 'forgot'
 
 function errorMessage(err: unknown, fallback: string): string {
   if (err instanceof Error && err.message) return err.message
@@ -53,12 +53,11 @@ async function invoke<T>(name: string, body: Record<string, unknown>): Promise<T
 }
 
 export function ZoneLoginFlow() {
-  const { session, loading, recovery, setRecovery, signIn, signOut, resetPassword, completePasswordReset } = useAuth()
+  const { session, loading, signIn, signOut } = useAuth()
   const navigate = useNavigate()
 
   const [stepState, setStepState] = useState<Step>('zone')
-  // A recovery link always lands on the reset form, whatever the previous step was.
-  const step: Step = recovery ? 'reset' : stepState
+  const step: Step = stepState
   const [zone, setZone] = useState<ZoneLookup | null>(null)
   const [zoneCode, setZoneCode] = useState('')
   const [displayName, setDisplayName] = useState('')
@@ -69,8 +68,7 @@ export function ZoneLoginFlow() {
   const [info, setInfo] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
-  // Already signed in (and not mid-recovery or mid-verification): skip the flow.
-  if (!loading && session && !recovery && stepState !== 'credentials') {
+  if (!loading && session && stepState !== 'credentials') {
     return <Navigate to={paths.zone.root} replace />
   }
 
@@ -184,42 +182,22 @@ export function ZoneLoginFlow() {
   const onForgot = async (e: FormEvent) => {
     e.preventDefault()
     resetFeedback()
+    if (password.length < 8) { setError('Password must be at least 8 characters.'); return }
+    if (password !== confirm) { setError('The two passwords do not match.'); return }
     setBusy(true)
     try {
-      await resetPassword(email.trim())
-      setInfo('If that email exists, a password reset link is on its way.')
+      await invoke('zone-reset-password', { email: email.trim(), password })
+      setInfo('Password updated. Sign in with your Zone ID.')
+      setPassword('')
+      setConfirm('')
+      setStepState('credentials')
     } catch (err) {
-      setError(errorMessage(err, 'Could not send the reset email. Please try again.'))
+      setError(errorMessage(err, 'Could not update password. Please try again.'))
     } finally {
       setBusy(false)
     }
   }
 
-  const onReset = async (e: FormEvent) => {
-    e.preventDefault()
-    resetFeedback()
-    if (password.length < 8) {
-      setError('Password must be at least 8 characters.')
-      return
-    }
-    if (password !== confirm) {
-      setError('The two passwords do not match.')
-      return
-    }
-    setBusy(true)
-    try {
-      await completePasswordReset(password)
-      setRecovery(false)
-      setPassword('')
-      setConfirm('')
-      setInfo('Password updated. Sign in with your Zone ID.')
-      setStepState('zone')
-    } catch (err) {
-      setError(errorMessage(err, 'Could not update the password. Please try again.'))
-    } finally {
-      setBusy(false)
-    }
-  }
 
   const feedback = (
     <>
@@ -249,9 +227,7 @@ export function ZoneLoginFlow() {
         ? 'Zonal Manager sign in'
         : step === 'forgot'
           ? 'Reset your password'
-          : step === 'reset'
-            ? 'Choose a new password'
-            : 'Zone sign in'
+          : 'Zone sign in'
 
   const intro =
     step === 'activate'
@@ -259,10 +235,8 @@ export function ZoneLoginFlow() {
       : step === 'credentials'
         ? `Sign in with your individual zone account for ${zone?.zoneIdCode ?? zoneCode}.`
         : step === 'forgot'
-          ? 'Enter the email registered with your individual zone account.'
-          : step === 'reset'
-            ? 'Set a new password, then sign in with your Zone ID.'
-            : 'Enter your permanent zone ID to begin.'
+          ? 'Enter your email and choose a new password.'
+          : 'Enter your permanent zone ID to begin.'
 
   return (
     <AuthLayout
@@ -440,32 +414,12 @@ export function ZoneLoginFlow() {
               placeholder="you@example.com"
             />
           </div>
-          {feedback}
-          <button type="submit" disabled={busy} className={authPrimaryButton} style={authPrimaryButtonStyle}>
-            {busy && <Loader2 size={16} className="animate-spin" aria-hidden />}
-            {busy ? 'Sending…' : 'Send reset link'}
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              resetFeedback()
-              setStepState('credentials')
-            }}
-            className={authLinkButton}
-          >
-            Back to sign in
-          </button>
-        </form>
-      )}
-
-      {step === 'reset' && (
-        <form onSubmit={onReset} className="grid gap-5">
           <div>
-            <label htmlFor="reset-password" className="mb-1.5 block text-sm font-semibold">
+            <label htmlFor="forgot-password" className="mb-1.5 block text-sm font-semibold">
               New Password
             </label>
             <PasswordInput
-              id="reset-password"
+              id="forgot-password"
               autoComplete="new-password"
               required
               value={password}
@@ -475,11 +429,11 @@ export function ZoneLoginFlow() {
             />
           </div>
           <div>
-            <label htmlFor="reset-confirm" className="mb-1.5 block text-sm font-semibold">
+            <label htmlFor="forgot-confirm" className="mb-1.5 block text-sm font-semibold">
               Confirm New Password
             </label>
             <PasswordInput
-              id="reset-confirm"
+              id="forgot-confirm"
               autoComplete="new-password"
               required
               value={confirm}
@@ -491,7 +445,14 @@ export function ZoneLoginFlow() {
           {feedback}
           <button type="submit" disabled={busy} className={authPrimaryButton} style={authPrimaryButtonStyle}>
             {busy && <Loader2 size={16} className="animate-spin" aria-hidden />}
-            {busy ? 'Saving…' : 'Save password'}
+            {busy ? 'Updating…' : 'Update password'}
+          </button>
+          <button
+            type="button"
+            onClick={() => { resetFeedback(); setPassword(''); setConfirm(''); setStepState('credentials') }}
+            className={authLinkButton}
+          >
+            Back to sign in
           </button>
         </form>
       )}

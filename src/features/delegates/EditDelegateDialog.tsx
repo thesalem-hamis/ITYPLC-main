@@ -64,7 +64,7 @@ export function EditDelegateDialog({
           email: draft.email.trim() || null,
           phone: draft.phone.trim() || null,
           kingschat_username: draft.kingschat_username.trim().replace(/^@+/, '') || null,
-          designation: canEditDesignation ? (draft.designation.trim() || null) : null,
+          ...(canEditDesignation ? { designation: draft.designation.trim() || null } : {}),
           title: draft.title.trim() || null,
           age_group: draft.age_group.trim() || null,
           country: draft.country.trim() || null,
