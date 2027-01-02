@@ -337,19 +337,14 @@ async function handleSubmit(admin: ReturnType<typeof getAdminClient>, actorId: s
     persisted = true
     const result = data?.[0]
     if (!result) throw new Error('Payment submission returned no result.')
-    let emailFailures = 0
-    try {
-      emailFailures = await sendPendingEmails(admin, result.submission_id)
-    } catch (error) {
-      console.error('[payment-workflow] Submission saved but participant notices could not be processed:', error)
-      const { error: trackingError } = await admin
-        .from('payment_submission_participants')
-        .update({ submitted_email_error: 'Participant notification processing failed; retry required.' })
-        .eq('submission_id', result.submission_id)
-        .eq('is_active', true)
-      if (trackingError) console.error('[payment-workflow] Could not record pending participant notices:', trackingError.message)
-      emailFailures = result.participant_count
-    }
+    // Submission acknowledgement email suppressed; only the confirmation email is sent.
+    const { error: trackingError } = await admin
+      .from('payment_submission_participants')
+      .update({ submitted_email_sent_at: new Date().toISOString(), submitted_email_error: null })
+      .eq('submission_id', result.submission_id)
+      .eq('is_active', true)
+    if (trackingError) console.error('[payment-workflow] Could not mark submitted emails as skipped:', trackingError.message)
+    const emailFailures = 0
 
     // Auto-confirm: zone submissions are verified immediately without manual HQ review.
     let confirmFailures = 0
@@ -401,8 +396,7 @@ async function handleRetry(admin: ReturnType<typeof getAdminClient>, submissionI
   if (!submission) throw new Error('Payment submission not found.')
 
   if (submission.status === 'pending') {
-    const emailFailures = await sendPendingEmails(admin, submissionId, true)
-    return { ok: true, submissionId, emailFailures }
+    return { ok: true, submissionId, emailFailures: 0 }
   }
 
   const { data: failedParticipants, error: failedError } = await admin
