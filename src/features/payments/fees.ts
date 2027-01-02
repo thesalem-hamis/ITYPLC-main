@@ -10,6 +10,7 @@ export const DESIGNATION_FEES = {
   'Loveworld Graduate Group Coordinator': 10,
   'Loveworld Graduate Church Coordinator': 10,
   'Loveworld Graduate Network Leader': 5,
+  'Love World Graduate Network Coordinator/Leader': 25,
   'Inner City Missions for Youth Coordinator/Leader': 25,
   'Teens Church Coordinator': 20,
   'Youth Church Coordinator': 20,
