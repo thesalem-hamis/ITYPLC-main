@@ -70,7 +70,7 @@ export const KINGSPASS_TICKET_CATEGORIES: Array<{
   { category: 'Group Pastor', colours: ['Red', 'Yellow'] },
   { category: 'Youth Church Pastor', colours: ['Green', 'Pink'] },
   { category: 'Youth Church Coordinator', colours: ['Green', 'Pink'] },
-  { category: 'Loveworld Graduate Network Coordinator/Leader', colours: ['Red', 'Yellow'] },
+  { category: 'Loveworld Graduate Network Leader', colours: ['Red', 'Yellow'] },
   { category: 'Inner City Missions for Youth Coordinator/Leader', colours: ['Red', 'Yellow'] },
   { category: 'International Delegate TeeVo Club President', colours: ['Blue', 'Yellow'] },
   { category: 'TeeVo Club Leader/Executive', colours: ['Blue', 'Yellow'] },

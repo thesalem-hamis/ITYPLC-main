@@ -158,7 +158,7 @@ function ExportPanel() {
 
   const categories = [
     'Zonal Manager','Group Pastor','Teens Church Pastor','Youth Church Pastor',
-    'Love World Graduate Network Coordinator/Leader','Inner City Missions for Youth Coordinator/Leader',
+    'Loveworld Graduate Regional Coordinator','Loveworld Graduate Zonal Coordinator','Loveworld Graduate Group Coordinator','Loveworld Graduate Church Coordinator','Loveworld Graduate Network Leader','Inner City Missions for Youth Coordinator/Leader',
     'Teens Church Coordinator','Youth Church Coordinator','TeeVo Club President',
     'TeeVo Club Leader/Executive','Royalties Fellowship Leader','Cell Leader','Nominated Delegate',
   ]
